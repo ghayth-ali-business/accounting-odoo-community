@@ -2,7 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 {
-    'name': 'Account Assets',
+    'name': 'HEXolution Asset Management',
     'version': '17.0.1.0.3',
     'author': 'HEXolution DX',
     'depends': ['account'],
@@ -13,11 +13,7 @@
     'website': 'https://hex-solution.com/',
     'maintainer': 'HEXolution DX',
     'support': 'support@hex-solution.com',
-    'contributors': [
-        'Ghayth Ali <ghayth.ali@hex-solution.com>',
-        'Moustafe Ali <moustafa.ali.engineer@gmail.com>',
-        'Saleh Ali <saleh.ali.engineer@gmail.com>',
-    ],
+    'contributors': ['HEXolution DX <support@hex-solution.com>'],
     'license': 'LGPL-3',
     'price': 0.0,
     'currency': 'USD',

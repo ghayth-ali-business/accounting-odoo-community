@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 {
-    'name': 'Accounting PDF Reports',
+    'name': 'HEXolution Financial Reports',
     'version': '17.0.1.3',
     'category': 'Invoicing Management',
     'description': 'Accounting PDF Reports provides PDF-based accounting report options for Odoo 17 Community.',
@@ -12,11 +12,7 @@
     'company': 'HEXolution DX',
     'maintainer': 'HEXolution DX',
     'support': 'support@hex-solution.com',
-    'contributors': [
-        'Ghayth Ali <ghayth.ali@hex-solution.com>',
-        'Moustafe Ali <moustafa.ali.engineer@gmail.com>',
-        'Saleh Ali <saleh.ali.engineer@gmail.com>',
-    ],
+    'contributors': ['HEXolution DX <support@hex-solution.com>'],
     'website': 'https://hex-solution.com/',
     'depends': ['account'],
     'live_test_url': 'https://hex-solution.com/',
@@ -46,7 +42,6 @@
         'report/report_tax.xml',
         'report/report_aged_partner.xml',
         'report/report_journal_audit.xml',
-        'report/report_journal_entries.xml',
     ],
     'pre_init_hook': '_pre_init_clean_m2m_models',
     'images': [],

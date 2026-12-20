@@ -1,0 +1,211 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ghx_spreadsheet_account_followup
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 17.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-10-22 07:07+0000\n"
+"PO-Revision-Date: 2026-10-22 07:07+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Amount"
+msgstr "Tutar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Balance by Follow-up Level"
+msgstr "Takip Seviyesine Göre Bakiye"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "By Follow-up Level"
+msgstr "Takip Seviyesine Göre"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Cash Forecast Items"
+msgstr "Nakit Tahmini Kalemleri"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Description"
+msgstr "Açıklama"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Due Month"
+msgstr "Vade Ayı"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Expected On"
+msgstr "Beklenen Tarih"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Expected Payments"
+msgstr "Beklenen Ödemeler"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Expected Receipts"
+msgstr "Beklenen Tahsilatlar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "First month"
+msgstr "İlk ay"
+
+#. module: ghx_spreadsheet_account_followup
+#: model:spreadsheet.dashboard,name:ghx_spreadsheet_account_followup.dashboard_followups_forecast
+msgid "Follow-ups and Cash Forecast"
+msgstr "Takipler ve Nakit Tahmini"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Overdue"
+msgstr "Vadesi Geçmiş"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Overdue Payables"
+msgstr "Vadesi Geçmiş Borçlar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Overdue Receivables"
+msgstr "Vadesi Geçmiş Alacaklar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Overdue payables"
+msgstr "Vadesi geçmiş borçlar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Overdue receivables"
+msgstr "Vadesi geçmiş alacaklar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Partner"
+msgstr "İş Ortağı"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Payments"
+msgstr "Ödemeler"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Payments Due in 6 Months"
+msgstr "6 Ay İçinde Vadesi Gelen Ödemeler"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Payments expected in 6 months"
+msgstr "6 ay içinde beklenen ödemeler"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Receipts"
+msgstr "Makbuzlar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Receipts Due in 6 Months"
+msgstr "6 Ay İçinde Vadesi Gelen Tahsilatlar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Receipts and Payments by Due Month"
+msgstr "Vade Ayına Göre Tahsilatlar ve Ödemeler"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Receipts expected in 6 months"
+msgstr "6 ay içinde beklenen tahsilatlar"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Recurrence"
+msgstr "Yineleme"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Total"
+msgstr "Toplam"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Type"
+msgstr "Tür"
+
+#. module: ghx_spreadsheet_account_followup
+#. odoo-javascript
+#: code:addons/ghx_spreadsheet_account_followup/data/files/followups_forecast_dashboard.json:0
+#, python-format
+msgid "Until"
+msgstr "Bitiş Tarihi"

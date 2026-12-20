@@ -83,7 +83,7 @@ class CrossoveredBudgetLines(models.Model):
     name = fields.Char(compute='_compute_line_name')
     crossovered_budget_id = fields.Many2one('crossovered.budget', 'Budget', ondelete='cascade', index=True, required=True)
     analytic_account_id = fields.Many2one('account.analytic.account', 'Analytic Account')
-    analytic_plan_id = fields.Many2one('account.analytic.group', 'Analytic Plan', related='analytic_account_id.plan_id', readonly=True)
+    analytic_plan_id = fields.Many2one('account.analytic.plan', 'Analytic Plan', related='analytic_account_id.plan_id', readonly=True)
     general_budget_id = fields.Many2one('account.budget.post', 'Budgetary Position')
     date_from = fields.Date('Start Date', required=True)
     date_to = fields.Date('End Date', required=True)
@@ -125,22 +125,16 @@ class CrossoveredBudgetLines(models.Model):
                     group_line['practical_amount'] = 0
                     group_line['theoritical_amount'] = 0
 
-                if group_line.get('__domain'):
-                    all_budget_lines_that_compose_group = self.search(group_line['__domain'])
-                else:
-                    all_budget_lines_that_compose_group = self.search([])
-                for budget_line_of_group in all_budget_lines_that_compose_group:
+                budget_lines = self.search(group_line.get('__domain', domain))
+                for budget_line_of_group in budget_lines:
                     if 'practical_amount' in fields or 'percentage' in fields:
                         group_line['practical_amount'] += budget_line_of_group.practical_amount
 
                     if 'theoritical_amount' in fields or 'percentage' in fields:
                         group_line['theoritical_amount'] += budget_line_of_group.theoritical_amount
 
-                    if 'percentage' in fields:
-                        if group_line['theoritical_amount']:
-                            # use a weighted average
-                            group_line['percentage'] = float(
-                                (group_line['practical_amount'] or 0.0) / group_line['theoritical_amount']) * 100
+                if 'percentage' in fields and group_line['theoritical_amount']:
+                    group_line['percentage'] = group_line['practical_amount'] / group_line['theoritical_amount']
 
         return result
 
@@ -161,39 +155,45 @@ class CrossoveredBudgetLines(models.Model):
                 computed_name += ' - ' + line.analytic_account_id.name
             line.name = computed_name
 
+    def _get_practical_amount_domain(self):
+        self.ensure_one()
+        accounts = self.general_budget_id.account_ids
+        domain = [
+            ('company_id', '=', self.company_id.id),
+            ('date', '>=', self.date_from),
+            ('date', '<=', self.date_to),
+        ]
+        if self.analytic_account_id:
+            analytic_account = self.analytic_account_id
+            domain.extend([
+                (analytic_account.plan_id._column_name(), '=', analytic_account.id),
+                '|', ('move_line_id', '=', False),
+                ('move_line_id.parent_state', '=', 'posted'),
+            ])
+            if accounts:
+                domain.append(('general_account_id', 'in', accounts.ids))
+        else:
+            domain.extend([
+                ('account_id', 'in', accounts.ids),
+                ('parent_state', '=', 'posted'),
+            ])
+        return domain
+
+    @api.depends('analytic_account_id.plan_id.root_id', 'general_budget_id.account_ids',
+                 'date_from', 'date_to', 'company_id')
     def _compute_practical_amount(self):
         for line in self:
-            acc_ids = line.general_budget_id.account_ids.ids
-            date_to = line.date_to
-            date_from = line.date_from
-            if line.analytic_account_id.id:
-                analytic_line_obj = self.env['account.analytic.line']
-                domain = [('account_id', '=', line.analytic_account_id.id),
-                          ('date', '>=', date_from),
-                          ('date', '<=', date_to),
-                          ]
-                if acc_ids:
-                    domain += [('general_account_id', 'in', acc_ids)]
-
-                where_query = analytic_line_obj._where_calc(domain)
-                analytic_line_obj._apply_ir_rules(where_query, 'read')
-                from_clause, where_clause, where_clause_params = where_query.get_sql()
-                select = "SELECT SUM(amount) from " + from_clause + " where " + where_clause
-
+            domain = line._get_practical_amount_domain()
+            if line.analytic_account_id:
+                [(actual,)] = self.env['account.analytic.line']._read_group(
+                    domain, aggregates=['amount:sum'],
+                )
+                line.practical_amount = actual or 0.0
             else:
-                aml_obj = self.env['account.move.line']
-                domain = [('account_id', 'in',
-                           line.general_budget_id.account_ids.ids),
-                          ('date', '>=', date_from),
-                          ('date', '<=', date_to)
-                          ]
-                where_query = aml_obj._where_calc(domain)
-                aml_obj._apply_ir_rules(where_query, 'read')
-                from_clause, where_clause, where_clause_params = where_query.get_sql()
-                select = "SELECT sum(credit)-sum(debit) from " + from_clause + " where " + where_clause
-
-            self.env.cr.execute(select, where_clause_params)
-            line.practical_amount = self.env.cr.fetchone()[0] or 0.0
+                [(balance,)] = self.env['account.move.line']._read_group(
+                    domain, aggregates=['balance:sum'],
+                )
+                line.practical_amount = -(balance or 0.0)
 
     def _compute_theoritical_amount(self):
         # beware: 'today' variable is mocked in the python tests and thus, its implementation matter
@@ -233,23 +233,13 @@ class CrossoveredBudgetLines(models.Model):
 
     
     def action_open_budget_entries(self):
+        self.ensure_one()
         if self.analytic_account_id:
-            # if there is an analytic account, then the analytic items are loaded
-            action = self.env['ir.actions.act_window']._for_xml_id('analytic.account_analytic_line_action_entries')
-            action['domain'] = [('account_id', '=', self.analytic_account_id.id),
-                                ('date', '>=', self.date_from),
-                                ('date', '<=', self.date_to)
-                                ]
-            if self.general_budget_id:
-                action['domain'] += [('general_account_id', 'in', self.general_budget_id.account_ids.ids)]
+            action_xmlid = 'analytic.account_analytic_line_action_entries'
         else:
-            # otherwise the journal entries booked on the accounts of the budgetary postition are opened
-            action = self.env['ir.actions.act_window']._for_xml_id('account.action_account_moves_all_a')
-            action['domain'] = [('account_id', 'in',
-                                 self.general_budget_id.account_ids.ids),
-                                ('date', '>=', self.date_from),
-                                ('date', '<=', self.date_to)
-                                ]
+            action_xmlid = 'account.action_account_moves_all_a'
+        action = self.env['ir.actions.act_window']._for_xml_id(action_xmlid)
+        action['domain'] = self._get_practical_amount_domain()
         return action
 
     @api.constrains('date_from', 'date_to')

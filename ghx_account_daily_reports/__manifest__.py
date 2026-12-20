@@ -2,7 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 {
-    'name': 'Daily Accounting Reports',
+    'name': 'HEXolution Daily Books',
     'version': '17.0.1.1',
     'category': 'Invoicing Management',
     'summary': 'Daily accounting reports including day book, cash book, and bank book.',
@@ -13,11 +13,7 @@
     'company': 'HEXolution DX',
     'maintainer': 'HEXolution DX',
     'support': 'support@hex-solution.com',
-    'contributors': [
-        'Ghayth Ali <ghayth.ali@hex-solution.com>',
-        'Moustafe Ali <moustafa.ali.engineer@gmail.com>',
-        'Saleh Ali <saleh.ali.engineer@gmail.com>',
-    ],
+    'contributors': ['HEXolution DX <support@hex-solution.com>'],
     'website': 'https://hex-solution.com/',
     'depends': ['account', 'ghx_account_pdf_reports'],
     'live_test_url': 'https://hex-solution.com/',

@@ -2,7 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 {
-    'name': 'Fiscal Year Management',
+    'name': 'HEXolution Fiscal Year & Lock Date',
     'version': '17.0.1.2',
     'category': 'Accounting',
     'summary': 'Fiscal year and accounting lock-date management for Odoo 17 Community.',
@@ -14,11 +14,7 @@
     'maintainer': 'HEXolution DX',
     'license': 'LGPL-3',
     'support': 'support@hex-solution.com',
-    'contributors': [
-        'Ghayth Ali <ghayth.ali@hex-solution.com>',
-        'Moustafe Ali <moustafa.ali.engineer@gmail.com>',
-        'Saleh Ali <saleh.ali.engineer@gmail.com>',
-    ],
+    'contributors': ['HEXolution DX <support@hex-solution.com>'],
     'price': 0.0,
     'currency': 'USD',
     'depends': ['account'],

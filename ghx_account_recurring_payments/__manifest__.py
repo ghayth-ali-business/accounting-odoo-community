@@ -2,21 +2,17 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 {
-    'name': 'Recurring Payments',
+    'name': 'HEXolution Recurring Payment',
     'author': 'HEXolution DX',
     'category': 'Accounting',
-    'version': '1.0.0',
+    'version': '17.0.1.0.0',
     'description': """Recurring Payments provides recurring payment templates and payment scheduling for Odoo 17 Community.""",
     'summary': 'Recurring payment templates and payment scheduling for Odoo 17 Community.',
     'sequence': 11,
     'website': 'https://hex-solution.com/',
     'maintainer': 'HEXolution DX',
     'support': 'support@hex-solution.com',
-    'contributors': [
-        'Ghayth Ali <ghayth.ali@hex-solution.com>',
-        'Moustafe Ali <moustafa.ali.engineer@gmail.com>',
-        'Saleh Ali <saleh.ali.engineer@gmail.com>',
-    ],
+    'contributors': ['HEXolution DX <support@hex-solution.com>'],
     'depends': ['account'],
     'license': 'LGPL-3',
     'price': 0.0,

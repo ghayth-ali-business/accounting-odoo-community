@@ -1,8 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 {
-    'name': 'Accounting Suite',
-    'version': '2.0.2',
+    'name': 'HEXolution Accounting Suite',
+    'version': '17.0.2.2.8',
     'category': 'Accounting',
     'summary': 'Accounting suite for Odoo 17 Community.',
     'description': 'Accounting Suite groups accounting reports, asset management, budgets, recurring payments, fiscal-year tools, lock-date management, and customer follow-up features for Odoo 17 Community.',
@@ -13,11 +13,7 @@
     'maintainer': 'HEXolution DX',
     'license': 'LGPL-3',
     'support': 'support@hex-solution.com',
-    'contributors': [
-        'Ghayth Ali <ghayth.ali@hex-solution.com>',
-        'Moustafe Ali <moustafa.ali.engineer@gmail.com>',
-        'Saleh Ali <saleh.ali.engineer@gmail.com>',
-    ],
+    'contributors': ['HEXolution DX <support@hex-solution.com>'],
     'price': 0.0,
     'currency': 'USD',
     'depends': [
@@ -28,6 +24,17 @@
         'ghx_account_recurring_payments',
         'ghx_account_daily_reports',
         'ghx_account_followup',
+        'ghx_account_bank_statement_import',
+        'ghx_account_cash_forecast',
+        'ghx_account_check_printing',
+        'ghx_account_reconcile',
+        'ghx_currency_rate_update',
+        'ghx_currency_revaluation',
+        'ghx_print_journal_entry',
+        'ghx_spreadsheet_account',
+        'ghx_spreadsheet_account_asset',
+        'ghx_spreadsheet_account_budget',
+        'ghx_spreadsheet_account_followup',
     ],
     'data': [
         'security/group.xml',

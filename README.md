@@ -1,76 +1,41 @@
-# Accounting
+# GHX Accounting 17
 
-Accounting is a public software/module repository maintained by Ghayth Ali / HEXolution DX.
+GHX Accounting is maintained by HEXolution DX for Odoo 17 Community. The
+suite provides general ledger and financial PDFs, asset depreciation,
+budgets, recurring payments, fiscal-year tools, bank and cash books,
+and customer follow-up. It includes bank statement imports and reconciliation,
+cash forecasting, cheque printing, currency rate updates and revaluation,
+PDF journal vouchers, and accounting spreadsheet dashboards.
 
-Add a short description of the module here. This repository currently contains public-release metadata only; module-specific source files, manifests, installation steps, and configuration details should be documented here when they are added.
+## Install
 
-## Purpose
+1. Add this checkout to the addons path of an Odoo 17 Community instance.
+2. Install the `openpyxl` Python dependency in the Odoo environment.
+3. Restart Odoo and update the Apps list.
+4. Install GHX Accounting, technical name `ghx_account_accountant`.
+   It installs the eighteen supporting GHX accounting modules.
+5. Configure the company's chart, fiscal settings, journals and
+   accounting permissions before entering or importing transactions.
 
-This project is intended to be publicly available for people to download, use, learn from, modify, and reuse under the MIT License.
+Review scheduled actions and outgoing mail settings before enabling
+recurring payments and customer reminders. Currency updates use manual
+mode by default. Review company-specific provider and fallback settings
+before enabling scheduled updates.
 
-If this repository is later populated with an Odoo accounting module, this section should describe the module's business purpose, supported accounting workflows, and any relevant Odoo integration points.
+## Upgrade
 
-## Key Features
+Back up the database and filestore together, update the checkout, and
+test the update with the matching Odoo 17 Community revision in a copy
+of the database. Upgrade through the GHX Accounting umbrella and update
+all installed GHX modules in that run. Install the journal voucher module
+as part of the same suite upgrade so it can transfer the two legacy report
+XML IDs before Odoo cleans up omitted data. Verify report bindings and
+customizations against the upgraded copy before rolling out.
 
-- Add a concise list of module features here.
-- Document only implemented behavior.
-- Include supported Odoo accounting workflows if this becomes an Odoo module repository.
+## Scope
 
-## Installation
+Vendor bill OCR is available in the Accounting 20 product. Country-specific
+accounting setup remains an administrator responsibility.
 
-No installable module files are currently present in this repository.
-
-For an Odoo module, typical installation steps are:
-
-1. Copy or clone this repository into an Odoo addons path.
-2. Restart the Odoo server.
-3. Update the Odoo apps list.
-4. Install the module from the Odoo Apps menu.
-
-Adjust these steps when the actual module structure and supported Odoo version are known.
-
-## Usage
-
-Add usage instructions here once the module implementation is available.
-
-For an Odoo module, include the relevant menu paths, user roles, workflows, and examples that help users understand how to use the module safely.
-
-## Configuration
-
-Add configuration details here if the module requires settings, access rights, scheduled actions, external integrations, or company-specific accounting setup.
-
-## Compatibility and Requirements
-
-- Python/Odoo requirements: to be documented when module files are added.
-- Supported Odoo versions: to be documented when verified.
-- External dependencies: to be documented if applicable.
-
-## Project Structure
-
-The repository currently contains release metadata:
-
-```text
-.
-|-- LICENSE
-|-- NOTICE
-|-- README.md
-`-- .gitignore
-```
-
-If this becomes an Odoo module repository, expected module folders may include `models/`, `views/`, `security/`, `data/`, `controllers/`, `static/`, `i18n/`, `reports/`, and `wizards/`.
-
-## Author
-
-Original author: Ghayth Ali / HEXolution DX
-
-## License
-
-This project is licensed under the MIT License. You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, provided that the original copyright notice and license notice remain included.
-
-Original author: Ghayth Ali / HEXolution DX.
-
-See [LICENSE](LICENSE) for the full license text.
-
-## Attribution Notice
-
-Please preserve the original copyright and license notices in all copies or substantial portions of the software, as required by the MIT License.
+See [ATTRIBUTION.md](ATTRIBUTION.md) and [NOTICE](NOTICE) for license
+scope. Report suspected security issues privately to support@hex-solution.com.
