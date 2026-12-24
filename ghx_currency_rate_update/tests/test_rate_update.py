@@ -102,6 +102,15 @@ class TestRateUpdate(AccountTestInvoicingCommon):
         self._rate(self.eur).company_rate = 0.9
         self.assertFalse(self._rate(self.eur).rate_source)
 
+        # and kept by the next update of that day
+        with patch(GET, fake_get({'frankfurter': FakeResponse(FRANKFURTER),
+                                  'openexchangerates': FakeResponse(OPEN_EXCHANGE_RATES)})):
+            self.company._update_currency_rates()
+        self.assertAlmostEqual(self._rate(self.eur).company_rate, 0.9, places=6)
+        self.assertFalse(self._rate(self.eur).rate_source)
+        self.assertEqual(self._rate(self.gbp).rate_source, 'Frankfurter')
+        self.assertIn('kept: EUR', self.company.rate_last_message)
+
     def test_main_source_fails(self):
         self.company.write({'rate_provider': 'openexchangerates', 'rate_openexchangerates_key': 'SECRET',
                             'rate_fallback_provider': 'ecb'})

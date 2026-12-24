@@ -149,6 +149,11 @@ class ResCompany(models.Model):
             date, rates, sources, messages = company._fetch_currency_rates()
             if company.rate_date_policy == 'today' or not date:
                 date = fields.Date.context_today(company)
+            by_hand = company._get_rates_by_hand(date, rates)
+            if by_hand:
+                rates = {currency: rate for currency, rate in rates.items() if currency not in by_hand}
+                messages.append(_('Entered by hand for %(date)s and kept: %(currencies)s',
+                                  date=date, currencies=', '.join(by_hand.mapped('name'))))
             saved, skipped = company._save_currency_rates(date, rates, sources)
             if skipped:
                 held = [_('%(currency)s %(old)s → %(new)s from %(source)s', currency=name, old='%.6g' % old,
@@ -172,6 +177,14 @@ class ResCompany(models.Model):
                     company._notify_rate_failure(messages)
             saved_any = saved_any or bool(saved)
         return saved_any
+
+    def _get_rates_by_hand(self, date, rates):
+        """ The currencies whose rate of the day somebody typed in: a source does not replace it """
+        self.ensure_one()
+        return self.env['res.currency.rate'].sudo().search([
+            ('currency_id', 'in', [currency.id for currency in rates]), ('company_id', '=', self.id),
+            ('name', '=', date), ('rate_source', '=', False),
+        ]).currency_id
 
     def _save_currency_rates(self, date, rates, sources):
         """ :return: (names of the currencies saved,

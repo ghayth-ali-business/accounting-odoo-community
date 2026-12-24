@@ -279,6 +279,12 @@ msgstr "لا شيء"
 #. module: ghx_currency_rate_update
 #. odoo-python
 #: code:addons/ghx_currency_rate_update/models/res_company.py:0
+msgid "Entered by hand for %(date)s and kept: %(currencies)s"
+msgstr "مُدخلة يدوياً بتاريخ %(date)s ولم تتغيّر: %(currencies)s"
+
+#. module: ghx_currency_rate_update
+#. odoo-python
+#: code:addons/ghx_currency_rate_update/models/res_company.py:0
 msgid "Not quoted by the sources: %s"
 msgstr "غير مسعّرة من المصادر: %s"
 

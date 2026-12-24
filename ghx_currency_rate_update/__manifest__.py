@@ -1,6 +1,6 @@
 {
     'name': 'HEXolution Automatic Currency Rates',
-    'version': '20.0.1.1.4',
+    'version': '20.0.1.1.5',
     'category': 'Accounting',
     'summary': 'Update the exchange rates automatically from the European Central Bank, Frankfurter, '
                'Open Exchange Rates, ExchangeRate-API or the official rates of 36 central banks',
