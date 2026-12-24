@@ -7,6 +7,7 @@ from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models, Command, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_compare
+from odoo.tools.misc import get_lang
 from markupsafe import Markup
 
 DEPRECIATION_METHODS = [
@@ -948,8 +949,16 @@ class AccountAssetAsset(models.Model):
                 del(tracked_fields['method_number'])
             if asset.method_time != 'rate':
                 del(tracked_fields['method_rate'])
-            dummy, tracking_values = asset._mail_track(tracked_fields, dict.fromkeys(fields))
+            tracking_values = asset._get_tracking_values(tracked_fields, dict.fromkeys(fields))
             asset.message_post(subject=_('Asset created'), message_type='tracking', tracking_values=tracking_values)
+
+    def _get_tracking_values(self, tracked_fields, previous_values):
+        """ The changes to log in the chatter. A date is written in a language: a scheduled action or a user without
+        one has none in the context, and Odoo cannot write the date on a server without a locale (Windows). """
+        self.ensure_one()
+        asset = self.with_context(lang=get_lang(self.env).code)
+        _changes, tracking_values = asset._mail_track(tracked_fields, previous_values)
+        return tracking_values
 
     def _check_lock_date(self, operation_date):
         for asset in self:
