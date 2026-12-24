@@ -97,21 +97,23 @@ class ReportBankBook(models.AbstractModel):
                    l.currency_id, l.amount_currency, l.ref AS lref, l.name AS lname,
                    COALESCE(l.debit, 0) AS debit, COALESCE(l.credit, 0) AS credit,
                    COALESCE(SUM(l.debit), 0) - COALESCE(SUM(l.credit), 0) AS balance,
-                   m.name AS move_name, c.symbol AS currency_code, p.name AS partner_name
+                   m.name AS move_name, p.name AS partner_name
             FROM account_move_line l
             JOIN account_move m ON (l.move_id = m.id)
-            LEFT JOIN res_currency c ON (l.currency_id = c.id)
             LEFT JOIN res_partner p ON (l.partner_id = p.id)
             JOIN account_journal j ON (l.journal_id = j.id)
             JOIN account_account acc ON (l.account_id = acc.id)
             WHERE l.account_id IN %s %s
             GROUP BY l.id, l.account_id, l.date, j.code, l.currency_id, l.amount_currency,
-                     l.ref, l.name, m.name, c.symbol, p.name
+                     l.ref, l.name, m.name, p.name
             ORDER BY %s''', tuple(accounts.ids), SQL(filters, *where_params), sql_sort)
 
         cr.execute(sql)
 
+        currencies = self.env['res.currency']
         for row in cr.dictfetchall():
+            # the symbol is read by the ORM, not in SQL: it has one value per language when it is translated
+            row['currency_code'] = currencies.browse(row['currency_id']).symbol
             balance = 0
             for line in move_lines.get(row['account_id']):
                 balance += line['debit'] - line['credit']
@@ -173,7 +175,7 @@ class ReportBankBook(models.AbstractModel):
         if not accounts:
             raise UserError(_('No bank account found: select the accounts to print or configure the payment '
                               'accounts of your bank journals.'))
-        record = self.with_context(data['form'].get('comparison_context', {}))._get_account_move_entry(
+        record = self.with_context(data['form'].get('comparison_context', {}), lang=self.env.lang)._get_account_move_entry(
             accounts, init_balance, sortby, display_account
         )
 

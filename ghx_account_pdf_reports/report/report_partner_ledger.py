@@ -56,12 +56,11 @@ class ReportPartnerLedger(models.AbstractModel):
             SELECT "account_move_line".id, "account_move_line".partner_id, "account_move_line".date, j.code, COALESCE(acc.name->>%s, acc.name->>'en_US') as a_name, """
                  '''"account_move_line".ref, m.name as move_name, "account_move_line".name, '''
                  '''"account_move_line".debit, "account_move_line".credit, "account_move_line".amount_currency,'''
-                 '''"account_move_line".currency_id, c.symbol AS currency_code
+                 '''"account_move_line".currency_id
             FROM %s'''
                  """
             LEFT JOIN account_journal j ON ("account_move_line".journal_id = j.id)
             LEFT JOIN account_account acc ON ("account_move_line".account_id = acc.id)
-            LEFT JOIN res_currency c ON ("account_move_line".currency_id=c.id)
             LEFT JOIN account_move m ON (m.id="account_move_line".move_id)
             WHERE "account_move_line".partner_id IN %s
                 AND m.state IN %s
@@ -97,6 +96,8 @@ class ReportPartnerLedger(models.AbstractModel):
             progress[partner_id] += r['debit'] - r['credit']
             r['progress'] = progress[partner_id]
             r['currency_id'] = currency.browse(r.get('currency_id'))
+            # by the ORM, not in SQL: the symbol has one value per language when it is translated
+            r['currency_code'] = r['currency_id'].symbol
             full_account[partner_id].append(r)
         return full_account
 

@@ -1,6 +1,6 @@
 {
     'name': 'HEXolution Daily Books',
-    'version': '20.0.1.0.8',
+    'version': '20.0.1.0.9',
     'category': 'Invoicing Management',
     'summary': 'Cash Book, Day Book and Bank Book Report For Odoo 20',
     'description': 'Cash Book, Day Book and Bank Book Report For Odoo 20',

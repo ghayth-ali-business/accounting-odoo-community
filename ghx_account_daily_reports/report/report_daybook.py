@@ -27,13 +27,12 @@ class ReportDayBook(models.AbstractModel):
                """COALESCE(SUM(l.debit),0) - COALESCE(SUM(l.credit),0) as balance, """
                """
                               m.name AS move_name,
-                              c.symbol AS currency_code,
+                              l.currency_id AS currency_id,
                               p.name AS lpartner_id,
                               m.id AS mmove_id
                             FROM
                               account_move_line l
                               LEFT JOIN account_move m ON (l.move_id = m.id)
-                              LEFT JOIN res_currency c ON (l.currency_id = c.id)
                               LEFT JOIN res_partner p ON (l.partner_id = p.id)
                               JOIN account_journal j ON (l.journal_id = j.id)
                               JOIN account_account acc ON (l.account_id = acc.id)
@@ -50,7 +49,7 @@ class ReportDayBook(models.AbstractModel):
                               m.name,
                               m.id,
                               p.name,
-                              c.symbol,
+                              l.currency_id,
                               j.code,
                               l.ref
                             ORDER BY
@@ -62,7 +61,10 @@ class ReportDayBook(models.AbstractModel):
         data = cr.dictfetchall()
         res = {}
         debit = credit = balance = 0.00
+        currencies = self.env['res.currency']
         for line in data:
+            # the symbol is read by the ORM, not in SQL: it has one value per language when it is translated
+            line['currency_code'] = currencies.browse(line['currency_id']).symbol
             debit += line['debit']
             credit += line['credit']
             balance += line['balance']
@@ -98,7 +100,7 @@ class ReportDayBook(models.AbstractModel):
         for date in dates:
             date_data = str(date)
             accounts_res = self.with_context(
-                data['form'].get('comparison_context', {}))._get_account_move_entry(accounts, form_data, date_data)
+                data['form'].get('comparison_context', {}), lang=self.env.lang)._get_account_move_entry(accounts, form_data, date_data)
             if accounts_res['lines']:
                 record.append({
                     'date': date,

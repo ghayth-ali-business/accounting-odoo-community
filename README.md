@@ -14,4 +14,12 @@ The suite targets fresh Odoo 20 Community databases and updates of the installed
 
 See [the parity matrix](PARITY.md) for all 20 module identities, the reference coverage and the verification results. See [attribution](ATTRIBUTION.md) for license scope and upstream credits.
 
+## Currency symbol by language
+
+`ghx_currency_symbol_language` is optional and is installed on its own, not by the umbrella. It makes the symbol of a currency translatable: each user sees the symbol of their language, and a printed document uses its own language. The Syrian pound comes as SYP, and ل.س in Arabic. Other symbols are translated on the currency form.
+
+- Update `ghx_account_daily_reports` and `ghx_account_pdf_reports` to at least 20.0.1.0.9 and 20.0.2.2.12 with it. Earlier versions read the symbol in SQL and print all its translations.
+- The module turns the `symbol` column of `res_currency` into a translated column. Custom SQL must not read it directly. Uninstalling restores one symbol, the English one.
+- An imported file whose amounts carry a symbol is matched with the symbol of the user's language.
+
 Maintained by HEXolution DX. Contact [support@hex-solution.com](mailto:support@hex-solution.com).

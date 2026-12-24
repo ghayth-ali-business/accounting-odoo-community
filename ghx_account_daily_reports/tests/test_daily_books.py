@@ -182,6 +182,44 @@ class TestDailyBooks(AccountTestInvoicingCommon):
         # a line that took money out is shown too, not dropped for being negative
         self.assertIn('-1,234.50', printed)
 
+    def test_books_with_a_symbol_per_language(self):
+        """ The symbol of a currency can be translated: the books show the one of the language they are printed in """
+        self.env['res.lang']._activate_lang('ar_001')
+        currency = self.env['res.currency'].create({'name': 'XSY', 'symbol': 'XSY'})
+        currency.with_context(lang='ar_001').symbol = 'ل.س'
+        for model, journal, report in (
+            ('account.daybook.report', self.company_data['default_journal_misc'], 'report_daybook'),
+            ('account.cashbook.report', self.company_data['default_journal_cash'], 'report_cashbook'),
+            ('account.bankbook.report', self.company_data['default_journal_bank'], 'report_bankbook'),
+        ):
+            account = journal.default_account_id or self.company_data['default_account_receivable']
+            self.env['account.move'].create({
+                'move_type': 'entry', 'journal_id': journal.id, 'date': '2026-04-01',
+                'line_ids': [
+                    Command.create({'account_id': account.id, 'currency_id': currency.id,
+                                    'debit': 10.0, 'amount_currency': 1500.0}),
+                    Command.create({'account_id': self.company_data['default_account_revenue'].id,
+                                    'currency_id': currency.id, 'credit': 10.0, 'amount_currency': -1500.0}),
+                ],
+            }).action_post()
+            for lang in ('en_US', 'ar_001'):
+                with self.subTest(model=model, lang=lang):
+                    env = self.env(context=dict(self.env.context, lang=lang))
+                    wizard = env[model].create({
+                        'date_from': '2026-04-01', 'date_to': '2026-04-01', 'account_ids': account.ids})
+                    data = {'form': wizard.read([
+                        'target_move', 'date_from', 'date_to', 'journal_ids', 'account_ids', 'sortby',
+                        'initial_balance', 'display_account'] if model != 'account.daybook.report' else [
+                        'target_move', 'date_from', 'date_to', 'journal_ids', 'account_ids'])[0]}
+                    data['form']['comparison_context'] = data['form']['used_context'] = (
+                        wizard._build_comparison_context(data))
+                    values = env[f'report.ghx_account_daily_reports.{report}'].with_context(
+                        active_model=model, active_ids=wizard.ids)._get_report_values(wizard.ids, data)
+                    symbols = {
+                        line['currency_code'] for book in values['Accounts'] for line in book['move_lines']
+                        if line['amount_currency']}
+                    self.assertEqual(symbols, {currency.with_env(env).symbol})
+
 
 @tagged('post_install', '-at_install')
 class TestDailyBooksCompanyNotice(AccountTestInvoicingCommon):
