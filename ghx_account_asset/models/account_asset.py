@@ -790,12 +790,38 @@ class AccountAssetAsset(models.Model):
             asset._recompute_board()
         return True
 
+    def _to_company_currency(self, amount):
+        """ `amount` of the asset in company currency, at the rate of its acquisition: the cost of an asset does not
+        follow the exchange rate, nor does its depreciation. """
+        self.ensure_one()
+        # a value increase is booked the day before its own asset starts
+        date = self.increase_move_id.date or self.date
+        return self.currency_id._convert(amount, self.company_id.currency_id, self.company_id, date)
+
+    def _get_company_depreciation(self, amount, previous_moves):
+        """ The depreciation `amount` in company currency: its share of the cost `previous_moves` have not depreciated
+        yet, so that the whole board adds up to the cost of the asset, without a rounding or exchange difference.
+
+        :param previous_moves: entries of the board booked before this depreciation
+        """
+        self.ensure_one()
+        currency = self.company_id.currency_id
+        if self.currency_id == currency:
+            return amount
+        depreciable = self.value - self.salvage_value - self.opening_depreciation
+        left = depreciable - sum(previous_moves.mapped('asset_depreciation_amount'))
+        if self.currency_id.is_zero(left):
+            return self._to_company_currency(amount)
+        company_left = (self._to_company_currency(self.value) - self._to_company_currency(self.salvage_value)
+                        - self._to_company_currency(self.opening_depreciation)
+                        - previous_moves._get_asset_booked_depreciation())
+        return currency.round(company_left * amount / left)
+
     def _prepare_depreciation_move_vals(self, amount, period_start, move_date, entry_type='depreciation'):
         self.ensure_one()
         category = self.category_id
-        company = self.company_id
-        company_currency = company.currency_id
-        balance = self.currency_id._convert(amount, company_currency, company, move_date)
+        balance = self._get_company_depreciation(amount, self._get_board_moves().filtered(
+            lambda m: m.state != 'cancel' and m.date <= move_date))
         name = _('%s: Depreciation', self.name) if entry_type == 'depreciation' else _('%s: Re-evaluation', self.name)
         line_vals = {
             'name': name,
@@ -1005,10 +1031,7 @@ class AccountAssetAsset(models.Model):
         self.write({**values, 'category_id': category.id})
         transfer = self.env['account.move']
         if category.account_asset_id != old_account:
-            company_currency = self.company_id.currency_id
-            balance = self.currency_id.with_context(ghx_require_historical_rate=True)._convert(
-                self.value, company_currency, self.company_id, on_date,
-            )
+            balance = self.with_context(ghx_require_historical_rate=True)._to_company_currency(self.value)
             line_vals = {
                 'name': _('%s: Depreciation activated', self.name),
                 'partner_id': self.partner_id.id,
@@ -1151,19 +1174,18 @@ class AccountAssetAsset(models.Model):
         currency = company.currency_id
         category = self.category_id
 
-        def to_company_currency(amount, at_date):
-            return self.currency_id.with_context(ghx_require_historical_rate=True)._convert(
-                amount, currency, company, at_date,
-            )
-
+        asset = self.with_context(ghx_require_historical_rate=True)
+        posted_moves = asset._get_board_moves().filtered(lambda m: m.state == 'posted')
+        booked = posted_moves._get_asset_booked_depreciation()
         if disposed:
-            gross_value, accumulated = self._get_disposed_company_amounts(
-                disposed['value'], disposed['opening'], disposed['depreciation'], disposal_date)
+            gross_value = asset._to_company_currency(disposed['value'])
+            accumulated = asset._to_company_currency(disposed['opening'])
+            depreciated = sum(posted_moves.mapped('asset_depreciation_amount'))
+            if not self.currency_id.is_zero(depreciated):
+                accumulated += currency.round(booked * disposed['depreciation'] / depreciated)
         else:
-            gross_value = to_company_currency(self.value, self.date)
-            accumulated = to_company_currency(self.opening_depreciation, self.date)
-            for move in self._get_board_moves().filtered(lambda m: m.state == 'posted'):
-                accumulated += to_company_currency(move.asset_depreciation_amount, move.date)
+            gross_value = asset._to_company_currency(self.value)
+            accumulated = asset._to_company_currency(self.opening_depreciation) + booked
         sale_price_by_account = defaultdict(float)
         for line in sale_lines:
             sale_price_by_account[line.account_id] -= line.balance
@@ -1255,19 +1277,6 @@ class AccountAssetAsset(models.Model):
               note=note or '')
         self.message_post(body=body)
         return move
-
-    def _get_disposed_company_amounts(self, value, opening, depreciation, disposal_date):
-        """ Gross value and accumulated depreciation removed by a partial disposal, in company currency. """
-        company = self.company_id
-        currency = company.currency_id
-
-        def to_company_currency(amount, at_date):
-            return self.currency_id.with_context(ghx_require_historical_rate=True)._convert(
-                amount, currency, company, at_date,
-            )
-
-        return (to_company_currency(value, self.date),
-                to_company_currency(opening, self.date) + to_company_currency(depreciation, disposal_date))
 
     def _dispose(self, disposal_date, sale_lines, note=None):
         """ Depreciate up to `disposal_date` and create the draft entry removing the asset from the books. """

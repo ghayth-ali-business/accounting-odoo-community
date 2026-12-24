@@ -632,6 +632,83 @@ class TestAssetFeatures(AccountTestInvoicingCommon):
         self.assertEqual(line.balance, 400.0)
         self.assertEqual(bill.asset_ids.value, 400.0)
 
+    def _create_foreign_asset(self, **vals):
+        """ 100 at a rate of 3, then another rate each month """
+        other = self.setup_other_currency('EUR', rates=[
+            ('2025-01-01', 1 / 3), ('2025-02-01', 0.5), ('2025-03-01', 0.25), ('2025-04-01', 0.2)])
+        return self._create_asset(value=100.0, currency_id=other.id, **{'method_number': 3, **vals})
+
+    def _company_depreciation(self, asset):
+        return [-sum(move.line_ids.filtered(lambda line: line.account_id == self.accumulated_account).mapped('balance'))
+                for move in self._board(asset)]
+
+    def test_foreign_currency_asset_depreciates_its_cost(self):
+        """ The board of an asset in a foreign currency adds up to its cost at the acquisition rate. """
+        asset = self._create_foreign_asset()
+        for until in ('2025-01-31', '2025-02-28', '2025-03-31'):
+            self._autopost(until)
+        self.assertEqual(sum(self._board(asset).mapped('asset_depreciation_amount')), 100.0)
+        self.assertEqual(sum(self._company_depreciation(asset)), 300.0)
+        self.assertEqual(self._company_depreciation(asset)[0], 99.99)
+        self.assertEqual(asset.state, 'close')
+
+    def test_foreign_currency_asset_posted_in_one_go(self):
+        asset = self._create_foreign_asset(validate_on='2025-05-01')
+        self.assertEqual(set(self._board(asset).mapped('state')), {'posted'})
+        self.assertEqual(sum(self._company_depreciation(asset)), 300.0)
+
+    def test_foreign_currency_asset_absorbs_the_old_rates(self):
+        """ An entry posted by a former version at the rate of its date: the next ones make up for it. """
+        asset = self._create_foreign_asset()
+        first = self._board(asset)[0]
+        depreciation_line, expense_line = first.line_ids.sorted('id')
+        first.with_context(om_asset_skip_amount_sync=True).write({'line_ids': [
+            Command.update(depreciation_line.id, {'balance': -120.0}),
+            Command.update(expense_line.id, {'balance': 120.0}),
+        ]})
+        first.auto_post = 'no'
+        self.env.cr.execute("UPDATE account_move SET state = 'posted' WHERE id = %s", [first.id])
+        self.env.invalidate_all()
+        self._autopost('2025-03-31')
+        self.assertEqual(sum(self._company_depreciation(asset)), 300.0)
+
+    def test_foreign_currency_asset_disposals(self):
+        """ The entries of a partial then of a full disposal empty the accounts of the asset. """
+        asset = self._create_foreign_asset(method_number=12)
+        self._autopost('2025-02-28')
+        with freeze_time('2025-02-28'):
+            partial = asset._dispose_partially(date(2025, 2, 28), 0.5)
+        self.assertEqual(self._balances(partial)[self.asset_account], -150.0)
+        self._autopost('2025-03-31')
+        with freeze_time('2025-04-15'):
+            asset.set_to_close(disposal_date=date(2025, 3, 31))
+        disposal = asset.disposal_move_id
+        self.assertEqual(self._balances(disposal)[self.asset_account], -150.0)
+        moves = self._board(asset) | disposal
+        self.assertAlmostEqual(sum(moves.line_ids.filtered(
+            lambda line: line.account_id == self.accumulated_account).mapped('balance')), 0.0)
+
+    def test_foreign_currency_reversal_mirrors_the_entry(self):
+        asset = self._create_foreign_asset()
+        self._autopost('2025-02-28')
+        move = self._board(asset)[1]
+        with freeze_time('2025-03-10'):
+            reversal = move._reverse_moves([{'date': date(2025, 3, 10)}], cancel=True)
+        self.assertEqual(self._balances(reversal)[self.accumulated_account],
+                         -self._balances(move)[self.accumulated_account])
+        self._autopost('2025-03-31')
+        self.assertEqual(sum(self._company_depreciation(asset)), 300.0)
+
+    def test_foreign_currency_depreciation_schedule(self):
+        asset = self._create_foreign_asset()
+        self._autopost('2025-03-31')
+        wizard = self.env['asset.depreciation.schedule'].create({
+            'date_from': date(2025, 1, 1), 'date_to': date(2025, 12, 31)})
+        movements = wizard._get_asset_movements(asset)
+        self.assertEqual(movements['cost_closing'], 300.0)
+        self.assertEqual(movements['depreciation_closing'], 300.0)
+        self.assertEqual(movements['nbv_closing'], 0.0)
+
     def test_asset_from_a_bill_line_with_a_long_label(self):
         """ A label longer than 32 characters, on several lines: the bill posts, the reference of the asset is the
         first line of the label. """

@@ -61,26 +61,24 @@ class AssetDepreciationSchedule(models.TransientModel):
         company = self.company_id
         currency = company.currency_id
 
-        def convert(amount, date):
-            return asset.currency_id._convert(amount, currency, company, date)
-
         acquired_before = asset.date < self.date_from
         posted_moves = asset._get_board_moves().filtered(lambda m: m.state == 'posted')
         partial_disposals = posted_moves.filtered(lambda m: m.asset_entry_type == 'partial_disposal')
         # the asset as acquired, before its partial disposals
-        cost = convert(asset.value, asset.date) + sum(
-            convert(move.asset_disposed_value, asset.date) for move in partial_disposals)
+        cost = asset._to_company_currency(asset.value) + sum(
+            asset._to_company_currency(move.asset_disposed_value) for move in partial_disposals)
         # depreciation already recorded before the asset was entered in Odoo
-        imported = convert(asset.opening_depreciation, asset.date) + sum(
-            convert(move.asset_disposed_opening, asset.date) for move in partial_disposals)
+        imported = asset._to_company_currency(asset.opening_depreciation) + sum(
+            asset._to_company_currency(move.asset_disposed_opening) for move in partial_disposals)
         movements = dict.fromkeys(MOVEMENT_KEYS, 0.0)
         movements['cost_opening' if acquired_before else 'cost_additions'] = cost
         movements['depreciation_opening' if acquired_before else 'depreciation_acquired'] = imported
         for move in posted_moves.filtered(lambda m: m.date <= self.date_to):
             before_period = move.date < self.date_from and acquired_before
             if move.asset_entry_type == 'partial_disposal':
-                disposed_cost, disposed_depreciation = asset._get_disposed_company_amounts(
-                    move.asset_disposed_value, move.asset_disposed_opening, -move.asset_depreciation_amount, move.date)
+                disposed_cost = asset._to_company_currency(move.asset_disposed_value)
+                disposed_depreciation = (asset._to_company_currency(move.asset_disposed_opening)
+                                         - move._get_asset_booked_depreciation())
                 if before_period:
                     movements['cost_opening'] -= disposed_cost
                     movements['depreciation_opening'] -= disposed_depreciation
@@ -88,7 +86,7 @@ class AssetDepreciationSchedule(models.TransientModel):
                     movements['cost_disposals'] += disposed_cost
                     movements['depreciation_disposals'] += disposed_depreciation
                 continue
-            amount = convert(move.asset_depreciation_amount, move.date)
+            amount = move._get_asset_booked_depreciation()
             movements['depreciation_opening' if move.date < self.date_from else 'depreciation_charge'] += amount
         if asset.disposal_date and asset.disposal_date <= self.date_to:
             # what is left of the asset leaves the books
@@ -104,8 +102,8 @@ class AssetDepreciationSchedule(models.TransientModel):
             - movements['depreciation_disposals'])
         movements['nbv_opening'] = movements['cost_opening'] - movements['depreciation_opening']
         movements['nbv_closing'] = movements['cost_closing'] - movements['depreciation_closing']
-        movements['salvage_value'] = convert(asset.salvage_value, asset.date) + sum(
-            convert(move.asset_disposed_salvage, asset.date) for move in partial_disposals)
+        movements['salvage_value'] = asset._to_company_currency(asset.salvage_value) + sum(
+            asset._to_company_currency(move.asset_disposed_salvage) for move in partial_disposals)
         return {key: currency.round(value) for key, value in movements.items()}
 
     def _get_life_label(self, asset):
