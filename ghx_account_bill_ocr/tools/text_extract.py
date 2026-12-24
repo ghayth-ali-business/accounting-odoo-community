@@ -1,8 +1,9 @@
 """ The text of a bill: the text layer of a PDF when it has one, else the text read by Tesseract.
 
 Everything runs on the server, with no external service: pdftotext (poppler-utils) keeps the layout of the
-columns, pypdf is the fallback when it is not installed, and the scans and the photos are read by the
+columns, pypdf is the fallback when it is not installed or is not the one of Poppler, and the scans and the photos are read by the
 tesseract-ocr package, the pages of a scanned PDF turned into images by pdftoppm. """
+import functools
 import io
 import logging
 import shutil
@@ -44,14 +45,32 @@ def _run(args, **kwargs):
     return subprocess.run(args, capture_output=True, timeout=TIMEOUT, check=True, **kwargs)
 
 
+@functools.lru_cache(maxsize=8)
+def _is_poppler(path):
+    """ Xpdf has tools of the same names, e.g. in Git for Windows: its pdftotext moves the numbers of a bill to other
+    rows, and its pdftoppm has other options. """
+    try:
+        result = subprocess.run([path, '-v'], capture_output=True, timeout=TIMEOUT, check=False)
+    except (subprocess.SubprocessError, OSError):
+        return False
+    return b'poppler' in (result.stdout + result.stderr).lower()
+
+
+def _poppler_tool(name):
+    """ The path of a tool of Poppler, None when it is not installed. """
+    path = shutil.which(name)
+    return path if path and _is_poppler(path) else None
+
+
 def _pdf_text_layer(raw):
     """ The text layer of a PDF, the columns kept in place. """
-    if shutil.which('pdftotext'):
+    pdftotext = _poppler_tool('pdftotext')
+    if pdftotext:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'bill.pdf'
             path.write_bytes(raw)
             try:
-                result = _run(['pdftotext', '-layout', '-l', str(MAX_PAGES), '-enc', 'UTF-8', str(path), '-'])
+                result = _run([pdftotext, '-layout', '-l', str(MAX_PAGES), '-enc', 'UTF-8', str(path), '-'])
                 return result.stdout.decode('utf-8', 'replace')
             except (subprocess.SubprocessError, OSError):
                 _logger.info("pdftotext could not read the bill, falling back on pypdf", exc_info=True)
@@ -78,12 +97,13 @@ def _ocr_image(path, languages):
 
 
 def _ocr_pdf(raw, languages):
-    if not shutil.which('pdftoppm'):
+    pdftoppm = _poppler_tool('pdftoppm')
+    if not pdftoppm:
         raise OcrUnavailable("pdftoppm")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'bill.pdf'
         path.write_bytes(raw)
-        _run(['pdftoppm', '-scale-to', str(MAX_PAGE_PIXELS), '-gray', '-png', '-l', str(MAX_PAGES), str(path),
+        _run([pdftoppm, '-scale-to', str(MAX_PAGE_PIXELS), '-gray', '-png', '-l', str(MAX_PAGES), str(path),
               str(Path(tmp) / 'page')])
         pages = sorted(Path(tmp).glob('page*.png'))
         return '\n\f'.join(_ocr_image(page, languages) for page in pages)

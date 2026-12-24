@@ -135,7 +135,7 @@ class AssetModify(models.TransientModel):
             asset._create_value_increase(self.date, difference, self.increase_counterpart_account_id)
         asset._recompute_board(keep_until=self.date)
 
-        dummy, tracking_values = asset._mail_track(
+        tracking_values = asset._get_tracking_values(
             self.env['account.asset.asset'].fields_get(changed_fields), previous_values)
         body = self.note
         if not currency.is_zero(difference):

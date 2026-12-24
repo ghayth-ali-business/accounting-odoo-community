@@ -1,5 +1,6 @@
 import importlib.util
 from datetime import date
+from unittest.mock import patch
 
 from dateutil.relativedelta import relativedelta
 from freezegun import freeze_time
@@ -8,6 +9,7 @@ from odoo import Command
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 from odoo.tools import SQL, file_path
+from odoo.tools.misc import babel_locale_parse
 
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
@@ -340,6 +342,19 @@ class TestAssetFeatures(AccountTestInvoicingCommon):
         self.assertEqual(child_board[0].date, date(2025, 3, 31))
         self.assertEqual(self._balances(child.increase_move_id),
                          {self.asset_account: 300.0, self.counterpart_account: -300.0})
+
+    def test_changes_logged_without_a_language(self):
+        """ A scheduled action has no language, and a Windows server no locale to write the dates in instead. """
+        def parse_without_default(lang_code):
+            self.assertTrue(lang_code, 'a date is logged without a language')
+            return babel_locale_parse(lang_code)
+
+        self.assertFalse(self.env.lang)
+        with patch('odoo.addons.mail.models.mail_track_mixin.babel_locale_parse', parse_without_default):
+            asset = self._create_asset(method_time='end', method_end=date(2025, 12, 31))
+            with freeze_time('2025-01-15'):
+                self._modify(asset, date=date(2025, 1, 15), method_end=date(2026, 6, 30))
+        self.assertEqual(asset.method_end, date(2026, 6, 30))
 
     def test_modify_duration_keeps_ending_date(self):
         asset = self._create_asset(method_end=date(2030, 1, 1))

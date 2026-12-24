@@ -1,6 +1,6 @@
 {
     'name': 'HEXolution Vendor Bill OCR',
-    'version': '20.0.1.0.4',
+    'version': '20.0.1.0.5',
     'category': 'Accounting',
     'summary': 'Read the uploaded vendor bills: vendor, number, dates, totals, taxes and lines, from PDFs, '
                'scans and photos, on your own server and for free',

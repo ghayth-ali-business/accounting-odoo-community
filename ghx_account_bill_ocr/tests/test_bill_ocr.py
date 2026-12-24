@@ -1,4 +1,5 @@
 import io
+import subprocess
 from datetime import date
 from unittest.mock import patch
 
@@ -267,6 +268,23 @@ class TestBillOcr(AccountTestInvoicingCommon):
         ocr.assert_called_once()
         self.assertEqual(bill.ref, 'GS-7781')
         self.assertEqual(bill.om_ocr_data['source'], 'ocr')
+
+    def test_only_the_tools_of_poppler_are_used(self):
+        """ The tools of Xpdf, of the same names, mix up the rows of a table: pypdf reads the bill instead. """
+        def run_xpdf(args, **kwargs):
+            self.assertEqual(args[1:], ['-v'], 'the tools of Xpdf only tell their version')
+            return subprocess.CompletedProcess(args, 99, b'', b'pdftotext version 4.00\nCopyright Glyph & Cog, LLC')
+
+        text_extract._is_poppler.cache_clear()
+        self.addCleanup(text_extract._is_poppler.cache_clear)
+        with patch(f'{TEXT_EXTRACT}.shutil.which', side_effect=lambda name: f'/xpdf/{name}'), \
+                patch(f'{TEXT_EXTRACT}.subprocess.run', side_effect=run_xpdf):
+            bill = self._upload(bills.EU)
+            with self.assertRaises(text_extract.OcrUnavailable):
+                text_extract._ocr_pdf(pdf_of(bills.EU, scanned=True), 'eng')
+        self.assertEqual(bill.invoice_line_ids.mapped('name'),
+                         ['Ordner breit, blau', 'Kopierpapier 500 Blatt', 'Druckerservice (Stunden)'])
+        self.assertAlmostEqual(bill.amount_total, 842.52)
 
     def test_a_huge_photo_is_not_read(self):
         # an upload is shrunk by Odoo when it is stored: a photo received another way is checked before Tesseract
