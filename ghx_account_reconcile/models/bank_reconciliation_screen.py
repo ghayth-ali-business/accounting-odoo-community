@@ -48,8 +48,7 @@ class AccountBankStatementLine(models.Model):
                                 if part and part != aml.move_id.name) or '',
             'residual_currency': aml.amount_residual_currency,
             'currency_id': aml.currency_id.id,
-            'residual_transaction': trans_currency.round(self._om_to_transaction_amount(
-                aml.currency_id, aml.amount_residual_currency, aml.amount_residual)),
+            'residual_transaction': trans_currency.round(self._om_open_amount(aml)),
             'score': score or 0,
             'check_number': (aml.payment_id.check_number or '') if self._om_has_check_numbers() else '',
         }
