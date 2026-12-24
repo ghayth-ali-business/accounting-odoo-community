@@ -292,9 +292,7 @@ class AccountReconcileModel(models.Model):
         selected = self.env['account.move.line']
         total = 0.0
         for aml in amls:
-            aml_amount = st_line._om_to_transaction_amount(
-                aml.currency_id, aml.amount_residual_currency, aml.amount_residual,
-            )
+            aml_amount = st_line._om_open_amount(aml)
             total += aml_amount
             selected |= aml
             difference = trans_currency.round(abs(residual) - abs(total))

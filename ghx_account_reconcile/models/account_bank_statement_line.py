@@ -155,6 +155,33 @@ class AccountBankStatementLine(models.Model):
         return self._prepare_counterpart_amounts_using_st_line_rate(
             self.company_id.currency_id, balance, balance)['amount_currency']
 
+    def _om_open_amount(self, aml):
+        """ What the open amount of `aml` is worth for this transaction, in the transaction currency. An item in a
+        third currency is worth its amount at the date of the transaction, as `_om_prepare_match_line_vals` books it,
+        not its book value. """
+        trans_currency, company_currency = self._om_currencies()
+        balance = aml.amount_residual
+        if aml.currency_id not in (trans_currency, company_currency):
+            balance = aml.currency_id._convert(
+                aml.amount_residual_currency, company_currency, self.company_id, self.date)
+        return self._om_to_transaction_amount(aml.currency_id, aml.amount_residual_currency, balance)
+
+    def _om_absorb_conversion_rounding(self, lines):
+        """ The smallest unit of a third currency can be worth more than the one of the transaction: what is left
+        below that precision goes to the item in the third currency, not to the suspense account. """
+        trans_currency, company_currency = self._om_currencies()
+        converted = [vals for vals, aml in lines
+                     if aml and vals['currency_id'] != trans_currency.id and vals['amount_currency']]
+        if not converted:
+            return
+        _remaining_trans, remaining_balance = self._om_remaining(lines)
+        vals = converted[-1]
+        currency = self.env['res.currency'].browse(vals['currency_id'])
+        precision = (currency.rounding / 2 * abs(vals['balance'] / vals['amount_currency'])
+                     + trans_currency.rounding / 2 / self._om_rate() + company_currency.rounding)
+        if abs(remaining_balance) <= precision:
+            vals['balance'] = company_currency.round(vals['balance'] + remaining_balance)
+
     def _om_tolerance(self):
         """ Payment tolerance of the company, in the transaction currency. """
         tolerance = self.company_id.om_reconcile_tolerance
@@ -168,7 +195,7 @@ class AccountBankStatementLine(models.Model):
         discounted amount within the early payment discount, within the payment tolerance, or for an item in
         another currency within the foreign currency tolerance. """
         trans_currency, _company_currency = self._om_currencies()
-        aml_amount = self._om_to_transaction_amount(aml.currency_id, aml.amount_residual_currency, aml.amount_residual)
+        aml_amount = self._om_open_amount(aml)
         if trans_currency.compare_amounts(aml_amount, residual) == 0:
             return True
         if aml.currency_id != trans_currency \
@@ -344,8 +371,7 @@ class AccountBankStatementLine(models.Model):
                     self.env['res.currency'].browse(vals['currency_id']), vals['amount_currency'], vals['balance'])
                 lines.append((vals, aml))
                 continue
-            aml_amount = self._om_to_transaction_amount(aml.currency_id, aml.amount_residual_currency,
-                                                        aml.amount_residual)
+            aml_amount = self._om_open_amount(aml)
             left = max(to_cover * cover_sign, 0.0)
             if amount is None and not trans_currency.is_zero(aml_amount) and (aml_amount > 0) == (cover_sign > 0) \
                     and trans_currency.compare_amounts(abs(aml_amount), left) > 0:
@@ -371,6 +397,7 @@ class AccountBankStatementLine(models.Model):
             if self.company_id.currency_id.is_zero(writeoff.get('amount') or 0.0):
                 continue
             lines.extend((vals, AccountMoveLine) for vals in self._om_prepare_writeoff_lines_vals(writeoff))
+        self._om_absorb_conversion_rounding(lines)
         return lines
 
     def _om_check_matches(self, amls):
@@ -405,6 +432,12 @@ class AccountBankStatementLine(models.Model):
             currency = self.env['res.currency'].browse(vals['currency_id'])
             remaining_trans -= self._om_to_transaction_amount(currency, vals['amount_currency'], vals['balance'])
             remaining_balance -= vals['balance']
+        # the items in a third currency have no amount in the transaction currency, only a rounded conversion
+        converted = sum(line.currency_id != trans_currency for line in other_lines) \
+            + sum(vals['currency_id'] != trans_currency.id for vals, _aml in lines)
+        if converted and company_currency.is_zero(remaining_balance) \
+                and abs(remaining_trans) < trans_currency.rounding * (converted + 0.5):
+            remaining_trans = 0.0
         return trans_currency.round(remaining_trans), company_currency.round(remaining_balance)
 
     # -------------------------------------------------------------------------
@@ -620,8 +653,7 @@ class AccountBankStatementLine(models.Model):
                               and (aml.amount_residual > 0) == (residual > 0)]
             same_direction.sort(key=lambda aml: (aml.date_maturity or aml.date, aml.id))
             for aml in same_direction:
-                total += self._om_to_transaction_amount(aml.currency_id, aml.amount_residual_currency,
-                                                        aml.amount_residual)
+                total += self._om_open_amount(aml)
                 selected.append(aml)
                 comparison = trans_currency.compare_amounts(abs(total), abs(residual))
                 if comparison == 0 and len(selected) > 1:

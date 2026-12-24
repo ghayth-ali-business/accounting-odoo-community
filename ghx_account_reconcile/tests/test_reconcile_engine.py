@@ -174,6 +174,60 @@ class TestReconcileEngine(AccountTestInvoicingCommon):
         self.assertTrue(st_line.is_reconciled)
         self.assertIn(invoice.payment_state, ('paid', 'in_payment'))
 
+    def _third_currencies(self):
+        """ EUR worth 135.1478 then 155.0409 from 15 January, GBP worth 180.5 then 201.3 """
+        return tuple(self.setup_other_currency(code, rates=[
+            ('2026-01-01', 1 / before), ('2026-01-15', 1 / after),
+        ]) for code, before, after in (('EUR', 135.1478, 155.0409), ('GBP', 180.5, 201.3)))
+
+    def _suspense_lines(self, st_line):
+        return st_line.move_id.line_ids.filtered(
+            lambda line: line.account_id == st_line.journal_id.suspense_account_id)
+
+    def test_third_currency_invoice_paid_in_part(self):
+        """ A payment covers an invoice in a third currency for its worth on the day of the payment, not for the book
+        value of the invoice; what is below a cent of that currency does not stay on the suspense account. """
+        euro, _pound = self._third_currencies()
+        for amount in (77520.45, 77520.0, 77521.1):
+            with self.subTest(amount=amount):
+                invoice = self._invoice(1000.0, currency=euro)
+                receivable = self._open_line(invoice)
+                st_line = self._transaction(amount, label=invoice.name)
+                self.assertEqual(st_line._om_screen_candidate(receivable)['residual_transaction'], 155040.9)
+                st_line._om_reconcile(st_line._om_suggested_proposal())
+                self.assertTrue(st_line.is_reconciled)
+                self.assertFalse(self._suspense_lines(st_line))
+                self.assertAlmostEqual(sum(st_line.move_id.line_ids.mapped('balance')), 0.0)
+                self.assertAlmostEqual(receivable.amount_residual_currency, 500.0)
+                self.assertEqual(invoice.payment_state, 'partial')
+
+    def test_third_currency_invoices_paid_in_full(self):
+        """ Invoices in euro paid in pounds, in a company with another currency. """
+        euro, pound = self._third_currencies()
+        journal = self.env['account.journal'].create({
+            'name': 'Pound Bank', 'type': 'bank', 'code': 'GBPB', 'currency_id': pound.id})
+        for amounts in ((1000.0,), (333.33, 66.67, 251.19)):
+            with self.subTest(amounts=amounts):
+                invoices = self.env['account.move'].union(
+                    [self._invoice(amount, currency=euro) for amount in amounts])
+                amls = self._open_line(invoices)
+                paid = pound.round(sum(amounts) * 155.0409 / 201.3)
+                st_line = self._transaction(paid, journal_id=journal.id)
+                st_line._om_reconcile({'matches': [{'aml_id': aml.id} for aml in amls]})
+                self.assertTrue(st_line.is_reconciled)
+                self.assertFalse(self._suspense_lines(st_line))
+                self.assertTrue(all(aml.reconciled for aml in amls))
+
+    def test_third_currency_invoice_overpaid(self):
+        """ What is paid above the worth of the invoice stays on the suspense account. """
+        euro, _pound = self._third_currencies()
+        invoice = self._invoice(100.0, currency=euro)
+        st_line = self._transaction(15604.09)
+        st_line._om_reconcile({'matches': [{'aml_id': self._open_line(invoice).id}]})
+        self.assertFalse(st_line.is_reconciled)
+        self.assertTrue(self._open_line(invoice).reconciled)
+        self.assertAlmostEqual(self._suspense_lines(st_line).balance, -100.0)
+
     def test_foreign_currency_transaction(self):
         other_currency = self.setup_other_currency('EUR')
         invoice = self._invoice(200.0, currency=other_currency)
