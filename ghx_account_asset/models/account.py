@@ -169,25 +169,48 @@ class AccountMove(models.Model):
         """ Report `asset_depreciation_amount` on the journal items of the entry. """
         self.ensure_one()
         asset = self.depreciation_asset_id
-        company = asset.company_id
         lines = self.line_ids.sorted('id')
         if len(lines) != 2:
             raise UserError(_('The entry %s does not have the two journal items of a depreciation.', self.display_name))
         amount = self.asset_depreciation_amount
-        balance = asset.currency_id._convert(amount, company.currency_id, company, self.date)
+        previous_moves = asset._get_board_moves().filtered(lambda m: m.state != 'cancel' and m != self and (
+            m.state == 'posted' or (m.date, m.id) < (self.date, self.id)))
+        balance = asset._get_company_depreciation(amount, previous_moves)
         depreciation_line, expense_line = lines
         self.with_context(om_asset_skip_amount_sync=True).write({'line_ids': [
             Command.update(depreciation_line.id, {'balance': -balance, 'amount_currency': -amount}),
             Command.update(expense_line.id, {'balance': balance, 'amount_currency': amount}),
         ]})
 
+    def _get_asset_booked_depreciation(self):
+        """ The depreciation the entries of a board have booked, in company currency: what is on their journal items,
+        whatever the rate they were booked at. """
+        total = 0.0
+        for move in self:
+            asset = move.depreciation_asset_id
+            if asset.currency_id == move.company_currency_id:
+                total += move.asset_depreciation_amount
+            elif move.asset_entry_type == 'partial_disposal':
+                category = asset.category_id
+                removed = sum(move.line_ids.filtered(
+                    lambda line: line.account_id == category.account_depreciation_id).mapped('balance'))
+                if category.account_asset_id == category.account_depreciation_id:
+                    # the gross value leaves the same account
+                    removed += asset._to_company_currency(move.asset_disposed_value)
+                total -= removed - asset._to_company_currency(move.asset_disposed_opening)
+            else:
+                total -= move.line_ids.sorted('id')[:1].balance
+        return move.company_currency_id.round(total) if self else total
+
     def _post(self, soft=True):
         today = fields.Date.context_today(self)
-        for move in self:
+        # in the order of the board: each entry takes its share of what the previous ones have left
+        for move in self.sorted(lambda m: (m.date or today, m.id)):
             if move._is_asset_board_entry() and move.depreciation_asset_id.state == 'draft':
                 raise UserError(_('Confirm the asset "%s" before posting its depreciation entries.',
                                   move.depreciation_asset_id.name))
             if (move._is_asset_board_entry() and move.state == 'draft'
+                    and move.asset_entry_type != 'partial_disposal' and not move.reversed_entry_id
                     and move.depreciation_asset_id.currency_id != move.company_currency_id
                     and (not soft or move.date <= today)):
                 move.with_context(ghx_require_historical_rate=True)._sync_asset_depreciation_lines()

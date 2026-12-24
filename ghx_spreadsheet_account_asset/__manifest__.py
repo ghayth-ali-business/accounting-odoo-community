@@ -1,6 +1,6 @@
 {
     'name': 'HEXolution Assets Dashboard',
-    'version': '20.0.1.0.3',
+    'version': '20.0.1.0.4',
     'category': 'Accounting',
     'summary': 'Assets dashboard in the Dashboards app: gross value, depreciation and book value of the assets',
     'description': """

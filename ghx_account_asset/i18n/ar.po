@@ -2622,3 +2622,28 @@ msgstr "شهور"
 #: code:addons/ghx_account_asset/wizard/asset_depreciation_schedule.py:0
 msgid "until %s"
 msgstr "حتى %s"
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,field_description:ghx_account_asset.field_account_asset_asset__company_currency_id
+msgid "Company Currency"
+msgstr "عملة الشركة"
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,field_description:ghx_account_asset.field_account_asset_asset__company_value
+msgid "Gross Value (Company Currency)"
+msgstr "القيمة الإجمالية (بعملة الشركة)"
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,field_description:ghx_account_asset.field_account_asset_asset__company_opening_depreciation
+msgid "Opening Depreciation (Company Currency)"
+msgstr "الإهلاك الافتتاحي (بعملة الشركة)"
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,help:ghx_account_asset.field_account_asset_asset__company_value
+msgid "Gross value at the exchange rate of the acquisition: assets in different currencies add up."
+msgstr "القيمة الإجمالية بسعر صرف تاريخ الشراء، فتُجمع الأصول ذات العملات المختلفة معًا."
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,help:ghx_account_asset.field_account_asset_asset__company_opening_depreciation
+msgid "Opening depreciation at the exchange rate of the acquisition."
+msgstr "الإهلاك الافتتاحي بسعر صرف تاريخ الشراء."

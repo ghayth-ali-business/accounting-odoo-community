@@ -52,5 +52,11 @@ class TestDashboardInBrowser(AccountTestInvoicingHttpCommon):
             'name': 'Laptop', 'category_id': category.id, 'value': 1200.0, 'date': year_start,
             'method_number': 60, 'method_period': 1,
         }).validate()
-        # the gross value and the number of running assets
-        check_dashboards(self, ['Assets'], expected={'Assets': {'Data!B1': 1200, 'Data!B6': 1}})
+        # 100 in a foreign currency, worth 200 on its date
+        currency = self.setup_other_currency('EUR', rates=[(year_start, 0.5)])
+        self.env['account.asset.asset'].create({
+            'name': 'Server', 'category_id': category.id, 'value': 100.0, 'date': year_start,
+            'currency_id': currency.id, 'method_number': 60, 'method_period': 1,
+        }).validate()
+        # the gross value, in company currency, and the number of running assets
+        check_dashboards(self, ['Assets'], expected={'Assets': {'Data!B1': 1400, 'Data!B6': 2}})

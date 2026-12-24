@@ -5,6 +5,14 @@ class AssetAssetReport(models.Model):
     _name = "asset.asset.report"
     _description = "Assets Analysis"
     _auto = False
+    _depends = {
+        'account.asset.asset': ['active', 'category_id', 'company_id', 'company_value', 'currency_id', 'date',
+                                'partner_id', 'state'],
+        'account.move': ['asset_depreciation_amount', 'asset_entry_type', 'date', 'depreciation_asset_id', 'ref',
+                         'state'],
+        'account.move.line': ['balance', 'move_id'],
+        'res.company': ['currency_id'],
+    }
 
     name = fields.Char(string='Year', required=False, readonly=True)
     date = fields.Date(readonly=True)
@@ -25,6 +33,8 @@ class AssetAssetReport(models.Model):
     company_id = fields.Many2one('res.company', string='Company', readonly=True)
 
     def init(self):
+        """ The amounts are in company currency, so that assets in different currencies add up. The depreciation of an
+        asset in another currency is the one its entry books, see `_get_asset_booked_depreciation`. """
         tools.drop_view_if_exists(self.env.cr, 'asset_asset_report')
         self.env.cr.execute("""
             create or replace view asset_asset_report as (
@@ -34,17 +44,17 @@ class AssetAssetReport(models.Model):
                     m.date as depreciation_date,
                     a.date as date,
                     (CASE WHEN m.id = first_move.id
-                      THEN a.value
+                      THEN a.company_value
                       ELSE 0
                       END) as gross_value,
-                    m.asset_depreciation_amount as depreciation_value,
-                    m.asset_depreciation_amount as installment_value,
+                    depreciation.amount as depreciation_value,
+                    depreciation.amount as installment_value,
                     (CASE WHEN m.state = 'posted'
-                      THEN m.asset_depreciation_amount
+                      THEN depreciation.amount
                       ELSE 0
                       END) as posted_value,
                     (CASE WHEN m.state = 'draft'
-                      THEN m.asset_depreciation_amount
+                      THEN depreciation.amount
                       ELSE 0
                       END) as unposted_value,
                     a.id as asset_id,
@@ -63,6 +73,20 @@ class AssetAssetReport(models.Model):
                          where asset_entry_type in ('depreciation', 'revaluation') and state != 'cancel'
                          group by depreciation_asset_id
                     ) first_move on first_move.asset_id = a.id
+                    join res_company c on c.id = a.company_id
+                    left join lateral (
+                        select balance
+                          from account_move_line
+                         where move_id = m.id
+                         order by id
+                         limit 1
+                    ) first_line on a.currency_id != c.currency_id
+                    cross join lateral (
+                        select CASE WHEN a.currency_id = c.currency_id
+                                    THEN m.asset_depreciation_amount
+                                    ELSE -coalesce(first_line.balance, 0)
+                                    END as amount
+                    ) depreciation
                 where a.active is true
                   and a.state != 'cancelled'
                   and m.state != 'cancel'

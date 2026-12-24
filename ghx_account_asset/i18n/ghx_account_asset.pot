@@ -3210,3 +3210,28 @@ msgstr ""
 #: code:addons/ghx_account_asset/wizard/asset_standard_categories.py:0
 msgid "vehicles"
 msgstr ""
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,field_description:ghx_account_asset.field_account_asset_asset__company_currency_id
+msgid "Company Currency"
+msgstr ""
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,field_description:ghx_account_asset.field_account_asset_asset__company_value
+msgid "Gross Value (Company Currency)"
+msgstr ""
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,field_description:ghx_account_asset.field_account_asset_asset__company_opening_depreciation
+msgid "Opening Depreciation (Company Currency)"
+msgstr ""
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,help:ghx_account_asset.field_account_asset_asset__company_value
+msgid "Gross value at the exchange rate of the acquisition: assets in different currencies add up."
+msgstr ""
+
+#. module: ghx_account_asset
+#: model:ir.model.fields,help:ghx_account_asset.field_account_asset_asset__company_opening_depreciation
+msgid "Opening depreciation at the exchange rate of the acquisition."
+msgstr ""

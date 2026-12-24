@@ -3,7 +3,7 @@
 
     python3 ghx_spreadsheet_account_asset/tools/build_dashboards.py
 
-It reads the assets and the depreciation analysis of ghx_account_asset.
+The amounts are in company currency. It reads the assets and the depreciation analysis of ghx_account_asset.
 The builder is the one of ghx_spreadsheet_account.
 """
 import os
@@ -31,9 +31,9 @@ def build_assets():
                                         domain=[['type', '=', 'purchase']])
     running = [['state', 'in', ['open', 'paused']], ['category_id.type', '=', 'purchase']]
     assets = workbook.pivot('Assets by Category', 'account.asset.asset', running,
-                            ['value', 'opening_depreciation', '__count'], rows=['category_id'],
+                            ['company_value', 'company_opening_depreciation', '__count'], rows=['category_id'],
                             field_matching={category: ('category_id', 'many2one')},
-                            sorted_column=('value', 'desc'))
+                            sorted_column=('company_value', 'desc'))
     posted = workbook.pivot(
         'Posted Depreciation', 'asset.asset.report',
         [['move_check', '=', True], ['state', 'in', ['open', 'paused']],
@@ -45,8 +45,8 @@ def build_assets():
         field_matching={period: ('depreciation_date', 'date'), category: ('asset_category_id', 'many2one')})
 
     figures = [
-        ('gross', 'Gross value of the running assets', '=PIVOT.VALUE(%s,"value")' % assets, None),
-        ('opening', 'Opening depreciation', '=PIVOT.VALUE(%s,"opening_depreciation")' % assets, None),
+        ('gross', 'Gross value of the running assets', '=PIVOT.VALUE(%s,"company_value")' % assets, None),
+        ('opening', 'Opening depreciation', '=PIVOT.VALUE(%s,"company_opening_depreciation")' % assets, None),
         ('posted', 'Depreciation posted', '=PIVOT.VALUE(%s,"posted_value")' % posted, None),
         ('accumulated', 'Accumulated depreciation', '=B2+B3', None),
         ('book', 'Book value', '=B1-B4', None),
@@ -89,7 +89,7 @@ def build_assets():
         [(data.range(4, 1, 4, 12), 'Posted', None), (data.range(5, 1, 5, 12), 'To Post', None)],
         0, 240, 590, 340, stacked=True)
     dashboard.odoo_chart(
-        'by_category', 'pie', 'By Category', 'account.asset.asset', 'value', ['category_id'],
+        'by_category', 'pie', 'By Category', 'account.asset.asset', 'company_value', ['category_id'],
         running, 600, 240, 370, 340, field_matching={category: ('category_id', 'many2one')},
         action_xmlid='ghx_account_asset.action_account_asset_asset_form')
     top = 26

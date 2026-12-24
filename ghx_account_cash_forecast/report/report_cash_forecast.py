@@ -62,6 +62,20 @@ class ReportCashForecast(models.AbstractModel):
         currency = company.currency_id
         MoveLine = self.env['account.move.line']
         items = []
+
+        def to_company_currency(amount, from_currency):
+            # with the currency rate add-on, a missing rate is an error rather than a rate of 1
+            return from_currency.with_context(ghx_require_historical_rate=True)._convert(
+                amount, currency, company, wizard.date_from)
+
+        def open_amount(line):
+            """ What is left to receive or pay, at the rate of the day of the forecast """
+            if line.company_id.currency_id == currency and line.currency_id == currency:
+                return line.amount_residual if line.parent_state == 'posted' else line.balance
+            return to_company_currency(
+                line.amount_residual_currency if line.parent_state == 'posted' else line.amount_currency,
+                line.currency_id)
+
         company_domain = Domain('company_id', 'child_of', company.id)
 
         # open invoices and bills, on their due date
@@ -80,8 +94,12 @@ class ReportCashForecast(models.AbstractModel):
             & Domain('reconciled', '=', False)
             & Domain('display_type', '!=', 'payment_term')
         )
+        if 'currency_reval_date' in self.env['account.move']._fields:
+            # the open items are already at the rate of the day: their revaluation would count twice
+            partner_lines = partner_lines.filtered(lambda line: not (
+                line.move_id.currency_reval_date or line.move_id.reversed_entry_id.currency_reval_date))
         for line in partner_lines:
-            amount = line.amount_residual if line.parent_state == 'posted' else line.balance
+            amount = open_amount(line)
             if currency.is_zero(amount):
                 continue
             items.append({
@@ -96,11 +114,12 @@ class ReportCashForecast(models.AbstractModel):
         if transit_accounts:
             for line in MoveLine.search(company_domain & Domain('account_id', 'in', transit_accounts.ids)
                                         & Domain('parent_state', '=', 'posted') & Domain('reconciled', '=', False)):
-                if not currency.is_zero(line.amount_residual):
+                amount = open_amount(line)
+                if not currency.is_zero(amount):
                     items.append({
                         'date': line.date,
-                        'amount': line.amount_residual,
-                        'row': 'transit_in' if line.amount_residual > 0 else 'transit_out',
+                        'amount': amount,
+                        'row': 'transit_in' if amount > 0 else 'transit_out',
                         'partner': line.partner_id.commercial_partner_id.name or _('No partner'),
                     })
 
@@ -121,7 +140,7 @@ class ReportCashForecast(models.AbstractModel):
             for line in self.env['recurring.payment.line'].search([
                 ('company_id', 'child_of', company.id), ('state', '=', 'draft'), ('date', '<=', date_to),
             ]):
-                amount = line.currency_id._convert(line.amount, currency, company, wizard.date_from)
+                amount = to_company_currency(line.amount, line.currency_id)
                 inbound = line.recurring_payment_id.payment_type == 'inbound'
                 items.append({
                     'date': line.date,
@@ -132,7 +151,7 @@ class ReportCashForecast(models.AbstractModel):
 
         # the items entered by hand
         for item in self.env['account.cash.forecast.item'].search([('company_id', 'child_of', company.id)]):
-            amount = item.currency_id._convert(item.amount, currency, company, wizard.date_from)
+            amount = to_company_currency(item.amount, item.currency_id)
             for date in item._get_occurrences(wizard.date_from, date_to):
                 items.append({
                     'date': date,
@@ -172,10 +191,16 @@ class ReportCashForecast(models.AbstractModel):
             amounts[item['row']][column] += item['amount']
             partners[item['row']][item['partner']][column] += item['amount']
 
-        [(opening,)] = self.env['account.move.line']._read_group(
+        opening = 0.0
+        for account, balance, amount_currency in self.env['account.move.line']._read_group(
             [('company_id', 'child_of', company.id), ('account_id.account_type', '=', 'asset_cash'),
              ('parent_state', '=', 'posted'), ('date', '<', wizard.date_from)],
-            aggregates=['balance:sum'])
+            groupby=['account_id'], aggregates=['balance:sum', 'amount_currency:sum']):
+            if account.currency_id and account.currency_id != currency:
+                # the money held in a foreign currency is worth its rate of the day
+                balance = account.currency_id.with_context(ghx_require_historical_rate=True)._convert(
+                    amount_currency, currency, company, wizard.date_from)
+            opening += balance
         opening = currency.round(opening)
 
         labels = self._get_row_labels()

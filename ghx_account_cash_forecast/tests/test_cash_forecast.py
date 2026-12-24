@@ -66,6 +66,49 @@ class TestCashForecast(AccountTestInvoicingCommon):
         self.assertNotIn('customers', rows)
         self.assertEqual(rows['transit_in'], [600.0, 0.0, 0.0])
 
+    def test_foreign_currency_at_the_rate_of_the_forecast(self):
+        """ Open invoices, items and money in the bank are worth the rate of the day of the forecast, not the one
+        they were booked at. """
+        other = self.setup_other_currency('EUR', rates=[('2026-01-01', 0.5), ('2026-02-01', 0.25)])
+        invoice = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': self.partner_a.id, 'invoice_date': '2026-01-15',
+            'invoice_payment_term_id': False, 'currency_id': other.id,
+            'invoice_line_ids': [Command.create({'name': 'item', 'price_unit': 100.0, 'tax_ids': []})],
+        })
+        invoice.invoice_date_due = date(2026, 2, 20)
+        invoice.action_post()
+        self.assertEqual(invoice.amount_residual_signed, 200.0)
+        self.env['account.cash.forecast.item'].create({
+            'name': 'rent', 'direction': 'out', 'amount': 10.0, 'currency_id': other.id, 'date': date(2026, 3, 5)})
+        foreign_bank = self.env['account.journal'].create({
+            'name': 'EUR Bank', 'code': 'BEUR', 'type': 'bank', 'currency_id': other.id})
+        self.env['account.move'].create({
+            'journal_id': self.company_data['default_journal_misc'].id, 'date': '2026-01-15',
+            'line_ids': [
+                Command.create({'account_id': foreign_bank.default_account_id.id, 'currency_id': other.id,
+                                'amount_currency': 50.0, 'balance': 100.0}),
+                Command.create({'account_id': self.company_data['default_account_revenue'].id, 'balance': -100.0}),
+            ],
+        }).action_post()
+        _wizard, forecast = self._forecast()
+        rows = self._rows(forecast)
+        self.assertEqual(sum(rows['customers']), 400.0)
+        self.assertEqual(sum(rows['expected_out']), -40.0)
+        self.assertEqual(forecast['opening'][0], 5200.0, '5,000 and 50 at 4')
+
+    def test_revaluation_is_not_counted_twice(self):
+        if 'currency.revaluation' not in self.env:
+            self.skipTest('ghx_currency_revaluation is not installed')
+        other = self.setup_other_currency('EUR', rates=[('2026-01-01', 0.5), ('2026-01-31', 0.25)])
+        invoice = self._invoice('out_invoice', 100.0, date(2026, 2, 20), post=False)
+        invoice.currency_id = other
+        invoice.action_post()
+        wizard = self.env['currency.revaluation'].create({'date': date(2026, 1, 31)})
+        wizard.reverse = False
+        wizard.action_revalue()
+        _wizard, forecast = self._forecast()
+        self.assertEqual(sum(self._rows(forecast)['customers']), 400.0)
+
     def test_forecast_by_month(self):
         self._invoice('out_invoice', 1000.0, date(2026, 2, 20))
         self._invoice('out_invoice', 300.0, date(2026, 1, 20))  # overdue
