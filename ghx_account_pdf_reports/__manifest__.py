@@ -1,6 +1,6 @@
 {
     'name': 'HEXolution Financial Reports',
-    'version': '20.0.2.2.11',
+    'version': '20.0.2.2.12',
     'category': 'Invoicing Management',
     'description': 'Accounting Reports For Odoo 20, Odoo 20 Financial Reports, Accounting Financial Reports, '
                    'Financial Statements, Accounting PDF Reports, Annual Report, Balance Sheet, Profit and Loss, '
