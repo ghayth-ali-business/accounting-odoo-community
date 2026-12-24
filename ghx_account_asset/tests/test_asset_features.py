@@ -709,6 +709,35 @@ class TestAssetFeatures(AccountTestInvoicingCommon):
         self.assertEqual(movements['depreciation_closing'], 300.0)
         self.assertEqual(movements['nbv_closing'], 0.0)
 
+    def test_analysis_adds_up_in_company_currency(self):
+        """ The analysis has the assets of all currencies in company currency, at the rate of their acquisition. """
+        foreign = self._create_foreign_asset(opening_depreciation=10.0)
+        local = self._create_asset(value=100.0, method_number=3)
+        self._autopost('2025-02-28')
+        self.assertEqual((foreign.company_value, foreign.company_opening_depreciation), (300.0, 30.0))
+        self.assertEqual((local.company_value, local.company_opening_depreciation), (100.0, 0.0))
+
+        def analysis(assets):
+            return self.env['asset.asset.report']._read_group(
+                [('asset_id', 'in', assets.ids)], [],
+                ['gross_value:sum', 'posted_value:sum', 'unposted_value:sum', 'depreciation_value:sum'])[0]
+
+        for asset, cost, depreciable in ((foreign, 300.0, 270.0), (local, 100.0, 100.0)):
+            posted = sum(self._company_depreciation(asset)[:2])
+            for amount, expected in zip(analysis(asset), (cost, posted, depreciable - posted, depreciable)):
+                self.assertAlmostEqual(amount, expected, 2)
+        gross, _posted, _unposted, depreciation = analysis(foreign | local)
+        self.assertAlmostEqual(gross, 400.0, 2)
+        self.assertAlmostEqual(depreciation, 370.0, 2)
+
+    def test_company_value_follows_the_acquisition_rate(self):
+        asset = self._create_foreign_asset(validate_on=False)
+        rate = asset.currency_id.rate_ids.filtered(lambda r: r.name == date(2025, 1, 1))
+        rate.rate = 0.25
+        self.assertEqual(asset.company_value, 400.0)
+        asset.date = date(2025, 2, 10)
+        self.assertEqual(asset.company_value, 200.0)
+
     def test_asset_from_a_bill_line_with_a_long_label(self):
         """ A label longer than 32 characters, on several lines: the bill posts, the reference of the asset is the
         first line of the label. """

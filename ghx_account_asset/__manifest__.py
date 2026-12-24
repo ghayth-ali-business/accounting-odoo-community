@@ -1,6 +1,6 @@
 {
     'name': 'HEXolution Asset Management',
-    'version': '20.0.2.4.5',
+    'version': '20.0.2.4.6',
     'author': 'HEXolution DX',
     'maintainer': 'HEXolution DX',
     'website': 'https://hex-solution.com/',

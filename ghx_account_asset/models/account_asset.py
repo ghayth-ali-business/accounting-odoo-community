@@ -404,6 +404,17 @@ class AccountAssetAsset(models.Model):
              "software. The board is computed from the asset date and this amount is deducted from "
              "the first depreciations, so no journal entry is created for it."
     )
+    company_currency_id = fields.Many2one(related='company_id.currency_id', string='Company Currency')
+    company_value = fields.Monetary(
+        string='Gross Value (Company Currency)', currency_field='company_currency_id',
+        compute='_compute_company_values', store=True,
+        help="Gross value at the exchange rate of the acquisition: assets in different currencies add up.",
+    )
+    company_opening_depreciation = fields.Monetary(
+        string='Opening Depreciation (Company Currency)', currency_field='company_currency_id',
+        compute='_compute_company_values', store=True,
+        help="Opening depreciation at the exchange rate of the acquisition.",
+    )
     invoice_id = fields.Many2one('account.move', string='Invoice', copy=False)
     original_move_line_ids = fields.Many2many(
         'account.move.line', 'om_asset_move_line_rel', 'asset_id', 'line_id', string='Journal Items', copy=False,
@@ -790,12 +801,21 @@ class AccountAssetAsset(models.Model):
             asset._recompute_board()
         return True
 
+    @api.depends('value', 'opening_depreciation', 'date', 'increase_move_id.date', 'company_id.currency_id',
+                 'currency_id.rate_ids.rate', 'currency_id.rate_ids.name')
+    def _compute_company_values(self):
+        for asset in self:
+            asset.company_value = asset._to_company_currency(asset.value)
+            asset.company_opening_depreciation = asset._to_company_currency(asset.opening_depreciation)
+
     def _to_company_currency(self, amount):
         """ `amount` of the asset in company currency, at the rate of its acquisition: the cost of an asset does not
         follow the exchange rate, nor does its depreciation. """
         self.ensure_one()
         # a value increase is booked the day before its own asset starts
-        date = self.increase_move_id.date or self.date
+        date = self.increase_move_id.date or self.date or fields.Date.context_today(self)
+        if not self.currency_id or not self.company_id:
+            return amount
         return self.currency_id._convert(amount, self.company_id.currency_id, self.company_id, date)
 
     def _get_company_depreciation(self, amount, previous_moves):

@@ -271,7 +271,7 @@
                                         "groupBy": [
                                             "category_id"
                                         ],
-                                        "measure": "value",
+                                        "measure": "company_value",
                                         "order": null,
                                         "resModel": "account.asset.asset",
                                         "mode": "pie",
@@ -355,9 +355,9 @@
             "merges": [],
             "cells": {
                 "A1": "=_t(\"Gross value of the running assets\")",
-                "B1": "=PIVOT.VALUE(1,\"value\")",
+                "B1": "=PIVOT.VALUE(1,\"company_value\")",
                 "A2": "=_t(\"Opening depreciation\")",
-                "B2": "=PIVOT.VALUE(1,\"opening_depreciation\")",
+                "B2": "=PIVOT.VALUE(1,\"company_opening_depreciation\")",
                 "A3": "=_t(\"Depreciation posted\")",
                 "B3": "=PIVOT.VALUE(2,\"posted_value\")",
                 "A4": "=_t(\"Accumulated depreciation\")",
@@ -523,12 +523,12 @@
             "context": {},
             "measures": [
                 {
-                    "id": "value",
-                    "fieldName": "value"
+                    "id": "company_value",
+                    "fieldName": "company_value"
                 },
                 {
-                    "id": "opening_depreciation",
-                    "fieldName": "opening_depreciation"
+                    "id": "company_opening_depreciation",
+                    "fieldName": "company_opening_depreciation"
                 },
                 {
                     "id": "__count",
@@ -548,7 +548,7 @@
                 }
             },
             "sortedColumn": {
-                "measure": "value",
+                "measure": "company_value",
                 "order": "desc",
                 "domain": []
             }
