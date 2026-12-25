@@ -1,11 +1,12 @@
 {
     'name': 'HEXolution Currency Revaluation',
-    'version': '20.0.1.0.8',
+    'version': '20.0.1.1.0',
     'category': 'Accounting',
     'summary': 'Revalue the open foreign currency balances at the closing rate, with unrealized gains and losses',
     'description': """
 Restate what is open in a foreign currency at the rate of a chosen date: the unpaid customer invoices, the unpaid
-vendor bills and the balances of the accounts held in a foreign currency, such as the bank accounts.
+vendor bills and the balances of the accounts held in a foreign currency, such as the bank accounts. Accounts that hold
+several currencies, such as one cash box for all of them, are revalued once they are chosen in the settings.
 
 The difference with the amounts in the books is posted as one adjustment entry, on an unrealized gain account and an
 unrealized loss account, and reversed at the start of the next period: nothing is gained or lost until the invoices

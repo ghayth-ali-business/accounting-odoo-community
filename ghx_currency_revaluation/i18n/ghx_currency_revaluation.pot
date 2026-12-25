@@ -406,3 +406,26 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ghx_currency_revaluation.currency_revaluation_view_form
 msgid "e.g. USD (all the other currencies by default)"
 msgstr ""
+
+#. module: ghx_currency_revaluation
+#: model:ir.model.fields,field_description:ghx_currency_revaluation.field_currency_revaluation__account_ids
+#: model:ir.model.fields,field_description:ghx_currency_revaluation.field_res_company__currency_reval_account_ids
+#: model:ir.model.fields,field_description:ghx_currency_revaluation.field_res_config_settings__currency_reval_account_ids
+msgid "Other Accounts to Revalue"
+msgstr ""
+
+#. module: ghx_currency_revaluation
+#: model:ir.model.fields,help:ghx_currency_revaluation.field_res_company__currency_reval_account_ids
+#: model:ir.model.fields,help:ghx_currency_revaluation.field_res_config_settings__currency_reval_account_ids
+msgid "Accounts that hold several currencies, such as one cash box for all of them: what they hold in each foreign currency is revalued as well. The receivable and payable accounts and the accounts held in one foreign currency are always revalued."
+msgstr ""
+
+#. module: ghx_currency_revaluation
+#: model:ir.model.fields,help:ghx_currency_revaluation.field_currency_revaluation__account_ids
+msgid "Accounts that hold several currencies: what they hold in each foreign currency is revalued, next to the open invoices and bills and the accounts held in one foreign currency."
+msgstr ""
+
+#. module: ghx_currency_revaluation
+#: model_terms:ir.ui.view,arch_db:ghx_currency_revaluation.currency_revaluation_view_form
+msgid "e.g. a cash box in several currencies"
+msgstr ""

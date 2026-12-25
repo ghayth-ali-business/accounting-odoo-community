@@ -20,6 +20,8 @@
                             <field name="currency_ids" widget="many2many_tags"
                                    placeholder="e.g. USD (all the other currencies by default)"
                                    options="{'no_create': True}"/>
+                            <field name="account_ids" widget="many2many_tags" options="{'no_create': True}"
+                                   placeholder="e.g. a cash box in several currencies"/>
                             <field name="journal_id" options="{'no_create': True}"/>
                         </group>
                         <group>
