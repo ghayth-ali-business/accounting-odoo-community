@@ -176,6 +176,70 @@ class TestCurrencyRevaluation(AccountTestInvoicingCommon):
         self.assertEqual(adjustment_line.amount_currency, 0.0)
         self.assertEqual(adjustment_line.currency_id, self.foreign)
 
+    def _mixed_account(self, foreign=((800.0, 400.0),), company=250.0, account_type='asset_cash'):
+        """ An account without a currency of its own: amounts in the foreign one, and one in that of the company """
+        account = self.env['account.account'].create({
+            'name': 'Cash Box', 'code': 'REVBOX', 'account_type': account_type})
+        other = self.company_data['default_account_revenue']
+        lines = [(self.foreign, amount, balance) for amount, balance in foreign]
+        lines.append((self.company.currency_id, company, company))
+        for currency, amount, balance in lines:
+            self.env['account.move'].create({
+                'move_type': 'entry', 'date': '2026-01-02',
+                'line_ids': [Command.create({
+                    'account_id': target.id, 'currency_id': currency.id,
+                    'amount_currency': sign * amount, 'balance': sign * balance,
+                }) for target, sign in ((account, 1), (other, -1))],
+            }).action_post()
+        return account
+
+    def test_an_account_in_several_currencies_is_revalued_when_chosen(self):
+        box = self._mixed_account()
+        self.assertFalse(self._wizard().line_ids, "it is left out until it is chosen")
+
+        self.company.currency_reval_account_ids = box
+        wizard = self._wizard()
+        self.assertEqual(wizard.account_ids, box)
+        line = wizard.line_ids
+        # only the 800 EUR: 400 in the books, 500 at the closing rate; the 250 of the company currency do not count
+        self.assertEqual((line.account_id, line.currency_id, line.amount_currency, line.balance, line.adjustment),
+                         (box, self.foreign, 800.0, 400.0, 100.0))
+        self.assertFalse(line.partner_id)
+
+        move = self.env['account.move'].browse(wizard.action_revalue()['res_id'])
+        adjustment = move.line_ids.filtered(lambda line: line.account_id == box)
+        self.assertEqual((adjustment.balance, adjustment.amount_currency, adjustment.currency_id),
+                         (100.0, 0.0, self.foreign))
+        self.assertEqual(self._adjustment_of(move, self.gain_account), -100.0)
+        self.assertEqual(self._adjustment_of(move + move.reversal_move_ids, box), 0.0)
+        # after the reversal, the next revaluation starts again from the 400 in the books
+        line = self._wizard(date='2026-02-28').line_ids
+        self.assertEqual((line.balance, line.adjustment), (400.0, 100.0))
+
+    def test_a_chosen_debt_worth_more_is_a_loss(self):
+        debt = self._mixed_account(foreign=((-800.0, -400.0),), account_type='liability_current')
+        # chosen for this revaluation only
+        wizard = self._wizard(account_ids=[Command.set(debt.ids)])
+        self.assertEqual(wizard.adjustment, -100.0)
+        self.assertFalse(self.company.currency_reval_account_ids)
+        move = self.env['account.move'].browse(wizard.action_revalue()['res_id'])
+        self.assertEqual(self._adjustment_of(move, debt), -100.0)
+        self.assertEqual(self._adjustment_of(move, self.loss_account), 100.0)
+
+    def test_a_balance_is_not_adjusted_twice_without_a_reversal(self):
+        self.company.currency_reval_account_ids = self._mixed_account()
+        self.company.currency_reval_reverse = False
+        self._wizard().action_revalue()
+        # the 100 are in the books and the rate did not change
+        self.assertFalse(self._wizard(date='2026-02-28').line_ids)
+
+    def test_an_emptied_account_keeps_no_foreign_balance(self):
+        # 800 EUR came in at 400 and went out at 500: nothing is left in the currency, -100 in the books
+        box = self._mixed_account(foreign=((800.0, 400.0), (-800.0, -500.0)))
+        line = self._wizard(account_ids=[Command.set(box.ids)]).line_ids
+        self.assertEqual((line.amount_currency, line.balance, line.revalued, line.adjustment),
+                         (0.0, -100.0, 0.0, 100.0))
+
     def test_the_same_date_is_not_revalued_twice(self):
         self._invoice()
         self._wizard().action_revalue()

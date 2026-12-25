@@ -21,6 +21,13 @@ class CurrencyRevaluation(models.TransientModel):
     currency_ids = fields.Many2many(
         'res.currency', string='Currencies',
         help="Leave empty to revalue every currency other than the one of the company.")
+    account_ids = fields.Many2many(
+        'account.account', string='Other Accounts to Revalue', check_company=True,
+        compute='_compute_account_ids', store=True, readonly=False,
+        domain="[('currency_id', '=', False), ('account_type', 'in', ['asset_cash', 'asset_current', "
+               "'asset_non_current', 'liability_credit_card', 'liability_current', 'liability_non_current'])]",
+        help="Accounts that hold several currencies: what they hold in each foreign currency is revalued, next to "
+             "the open invoices and bills and the accounts held in one foreign currency.")
     journal_id = fields.Many2one(
         'account.journal', string='Journal', check_company=True,
         compute='_compute_from_company', store=True, readonly=False, precompute=True,
@@ -55,12 +62,17 @@ class CurrencyRevaluation(models.TransientModel):
                                       or company.expense_currency_exchange_account_id)
             wizard.reverse = company.currency_reval_reverse
 
+    @api.depends('company_id')
+    def _compute_account_ids(self):
+        for wizard in self:
+            wizard.account_ids = wizard.company_id.currency_reval_account_ids
+
     @api.depends('date')
     def _compute_reversal_date(self):
         for wizard in self:
             wizard.reversal_date = wizard.date and wizard.date + relativedelta(days=1)
 
-    @api.depends('date', 'currency_ids', 'company_id')
+    @api.depends('date', 'currency_ids', 'company_id', 'account_ids')
     def _compute_line_ids(self):
         for wizard in self:
             values = wizard._get_revaluation_values()
@@ -79,7 +91,8 @@ class CurrencyRevaluation(models.TransientModel):
             ('company_id', '=', self.company_id.id),
             ('date', '<=', self.date),
             ('currency_id', '!=', self.company_currency_id.id),
-            ('amount_currency', '!=', 0),
+            # on a balance, an earlier adjustment that was not reversed counts: it has no amount in the currency
+            '|', ('amount_currency', '!=', 0), ('account_id.account_type', 'not in', OPEN_ITEM_TYPES),
         ]
         if self.currency_ids:
             domain.append(('currency_id', 'in', self.currency_ids.ids))
@@ -101,7 +114,7 @@ class CurrencyRevaluation(models.TransientModel):
         lines = self.env['account.move.line'].sudo().search(self._revaluation_domain())
         groups = {}
         for line, residual_currency, residual_balance in self._residuals_at_date(lines):
-            if line.currency_id.is_zero(residual_currency):
+            if line.currency_id.is_zero(residual_currency) and line.account_type in OPEN_ITEM_TYPES:
                 continue
             key = (line.account_id, line.partner_id if line.account_type in OPEN_ITEM_TYPES else
                    self.env['res.partner'], line.currency_id)
@@ -110,7 +123,7 @@ class CurrencyRevaluation(models.TransientModel):
             group['balance'] += residual_balance
         values = []
         for (account, partner, currency), group in groups.items():
-            if currency.is_zero(group['amount_currency']):
+            if currency.is_zero(group['amount_currency']) and account.account_type in OPEN_ITEM_TYPES:
                 continue
             revalued = currency.with_context(ghx_require_historical_rate=True)._convert(
                 group['amount_currency'], company_currency, company, self.date,
@@ -143,8 +156,9 @@ class CurrencyRevaluation(models.TransientModel):
                 paid_currency, paid_balance = matched.get(line.id, (0.0, 0.0))
                 sign = 1 if line.balance > 0 else -1
                 yield line, line.amount_currency - sign * paid_currency, line.balance - sign * paid_balance
-            elif line.account_id.currency_id:
-                # an account held in a foreign currency, such as a bank account: its whole balance is revalued
+            elif line.account_id.currency_id or line.account_id in self.account_ids._origin:
+                # an account held in a foreign currency, such as a bank account, or chosen for the revaluation: its
+                # whole balance is revalued
                 yield line, line.amount_currency, line.balance
 
     def _matched_at_date(self, lines):
@@ -247,6 +261,7 @@ class CurrencyRevaluation(models.TransientModel):
             adjustment = value['adjustment']
             account = self.env['account.account'].browse(value['account_id'])
             currency = self.env['res.currency'].browse(value['currency_id'])
+            open_item = account.account_type in OPEN_ITEM_TYPES
             if adjustment > 0:
                 gain += adjustment
             else:
@@ -258,8 +273,8 @@ class CurrencyRevaluation(models.TransientModel):
                 'account_id': account.id,
                 'partner_id': value['partner_id'],
                 # the amount in the foreign currency does not change: only what it is worth does
-                'currency_id': account.currency_id.id or company_currency.id,
-                'amount_currency': 0.0 if account.currency_id else adjustment,
+                'currency_id': account.currency_id.id or (company_currency if open_item else currency).id,
+                'amount_currency': 0.0 if account.currency_id or not open_item else adjustment,
                 'balance': adjustment,
             }))
         for amount, account in ((gain, self.gain_account_id), (loss, self.loss_account_id)):
