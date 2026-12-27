@@ -133,6 +133,8 @@ class FollowupPrint(models.TransientModel):
         data['followup_id'] = data['followup_id'][0]
 
         self.do_update_followup_level(to_update, partner_list, date)
+        # The partners are read from an SQL view: write the new levels first.
+        self.env.flush_all()
         restot_context = context.copy()
         restot = self.with_context(restot_context).process_partners(
             partner_list, data)

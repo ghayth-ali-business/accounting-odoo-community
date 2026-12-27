@@ -50,14 +50,16 @@ class ReportFollowup(models.AbstractModel):
         total = 0
         for line in moveline_ids:
             currency = line.currency_id or line.company_id.currency_id
-            balance = line.debit - line.credit
+            # What is still open: a part payment lowers the amount asked for.
+            balance = line.amount_residual
             if currency != line.company_id.currency_id:
-                balance = line.amount_currency
+                balance = line.amount_residual_currency
             line_data = {
                 'name': line.move_id.name,
                 'ref': line.ref,
                 'date': format_date(self.env, line.date),
                 'date_maturity': format_date(self.env, line.date_maturity),
+                'due_date': line.date_maturity or line.date,
                 'balance': balance,
                 'blocked': line.blocked,
                 'currency_id': currency,
